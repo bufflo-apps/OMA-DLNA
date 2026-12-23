@@ -1,0 +1,65 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "**"
+        ]
+      },
+      "csp": null
+    },
+    "windows": [
+      {
+        "dragDropEnabled": true,
+        "focus": true,
+        "height": 950,
+        "label": "main",
+        "minHeight": 680,
+        "minWidth": 1180,
+        "title": "OMA-DLNA",
+        "width": 1600
+      }
+    ],
+    "withGlobalTauri": true
+  },
+  "build": {
+    "frontendDist": "../src"
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/256x256.png",
+      "icons/icon.png"
+    ],
+    "targets": [
+      "appimage",
+      "deb"
+    ],
+    "resources": [
+      "tocata/tocata",
+      "tocata/LICENSE",
+      "vuio/vuio",
+      "vuio/LICENSE-MIT",
+      "vuio/LICENSE-APACHE"
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-plugins-bad",
+          "gstreamer1.0-plugins-ugly",
+          "gstreamer1.0-libav",
+          "gstreamer1.0-pulseaudio"
+        ]
+      }
+    }
+  },
+  "identifier": "com.bufflo.bufflosonic",
+  "productName": "OMA-DLNA",
+  "version": "0.5.0"
+}

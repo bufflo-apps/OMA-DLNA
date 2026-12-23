@@ -1,0 +1,1240 @@
+/* BuffloPlayer v0.5.0 — 왼쪽 플레이리스트·장르 / 가운데 곡 리스트 / 오른쪽 대기열 / 하단 플레이어
+   테마: 기본 블랙+어두운 초록, 카페 카라멜 선택 가능 (상단 🎨 테마) */
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#050807;--panel:#0c1210;--panel2:#122019;--side:#07100c;--side2:#0a1710;
+ --line:#1f3a2d;--line-soft:#16281e;--text:#e6f2ea;--muted:#93b3a1;--accent:#159947;--accent2:#35d07f;
+ --on-accent:#04150a;--sel:#173d28;--input:#0a1510;--cover1:#123524;--cover2:#0a2417;
+ --log-bg:#030605;--log-text:#b9e6c8;--warn-bg:#2a2110;--warn-line:#8a6a2a;--badge-dim:#33503f;
+ --shadow:rgba(0,0,0,.45)}
+html[data-theme="caramel"]{color-scheme:light;--bg:#f3e6d3;--panel:#fffaf0;--panel2:#fbf0dc;--side:#efe0c6;--side2:#f6ead2;
+ --line:#e0cba6;--line-soft:#efe0c6;--text:#43301f;--muted:#8a6f4d;--accent:#b7793c;--accent2:#9a5f24;
+ --on-accent:#fff;--sel:#f3ddba;--input:#fff;--cover1:#e8cf9f;--cover2:#c98d4b;
+ --log-bg:#2b2118;--log-text:#f3e2c7;--warn-bg:#fdf0d8;--warn-line:#d8a05a;--badge-dim:#cbb894;
+ --shadow:rgba(120,80,30,.08)}
+body{margin:0;font:11px sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden}
+#app{display:grid;height:100vh;grid-template-columns:212px minmax(0,1fr) 302px;grid-template-rows:54px minmax(0,1fr) 78px;
+ grid-template-areas:"side top top" "side center queue" "player player player"}
+input,button,select{padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--input);color:var(--text);font:inherit}
+button{cursor:pointer}button:hover{background:var(--panel2)}button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+a{color:var(--accent2)}
+/* 왼쪽 메뉴 */
+#side{grid-area:side;background:linear-gradient(180deg,var(--side2),var(--side));border-right:1px solid var(--line);padding:14px 10px;overflow:auto}
+#logo{font-size:21px;font-weight:800;color:var(--accent2);padding:2px 8px 12px}
+#logo span{color:var(--text)}
+.side-label{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:14px 8px 6px;font-weight:700}
+#side-menu,#tabs{display:flex;flex-direction:column;gap:2px}
+#side-menu button,#tabs button{text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:9px}
+#side-menu button:hover,#tabs button:hover{background:var(--sel)}
+#side-menu button.on,#tabs button.on{background:var(--panel);color:var(--accent2);font-weight:800;box-shadow:inset 0 0 0 1px var(--accent)}
+/* 왼쪽 목록은 ag-grid라 내부 div에 패딩/플렉스를 주면 행이 깨진다 (v5 수정) */
+.side-add{width:100%;margin-top:6px;background:transparent;border-style:dashed}
+#tools{margin:14px 8px 0;font-size:11px;color:var(--muted);line-height:1.7}
+/* 상단 검색 */
+#topbar{grid-area:top;display:flex;align-items:center;gap:14px;padding:9px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+#q{flex:0 1 460px;border-radius:18px;padding:8px 16px;background:var(--panel2)}
+#top-now{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 중앙 */
+#center{grid-area:center;overflow:auto;padding:16px 18px;min-width:0}
+.tab{display:none}.tab.on{display:block}
+#tab-player.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 3px 12px var(--shadow)}
+.card h3{margin:0 0 10px;font-size:13px}.card h4{margin:14px 0 6px;font-size:12px;color:var(--muted)}
+.hero{display:flex;gap:20px;align-items:center;margin-bottom:14px}
+#hero-cover{width:168px;height:168px;object-fit:cover;border-radius:14px;background:linear-gradient(135deg,var(--cover1),var(--cover2));flex:none}
+.hero-info{min-width:0}
+#hero-title{font-size:22px;font-weight:800;color:var(--accent2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hero-sub{font-size:12px;color:var(--muted);margin:4px 0 10px}
+.chip{display:inline-block;padding:2px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:11px;margin:0 5px 5px 0}
+.hero-actions{display:flex;gap:8px;align-items:center;margin-top:8px}
+#hero-playcount{color:var(--muted);font-size:12px}
+.now-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:1250px){.now-grid{grid-template-columns:1fr}}
+.tracklist>div{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}
+.tracklist>div:hover{background:var(--panel2)}
+.tracklist>div.on{background:var(--sel);font-weight:700}
+.tracklist .no{color:var(--muted);width:24px;text-align:right;flex:none}
+.tracklist .tt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tracklist .ta{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:38%}
+#artist-info{line-height:1.75;color:var(--text)}
+#discography{display:flex;gap:10px;flex-wrap:wrap}
+.album-card{width:104px;cursor:pointer;text-align:center}
+.album-card img{width:104px;height:104px;object-fit:cover;border-radius:11px;background:linear-gradient(135deg,var(--cover1),var(--cover2));display:block}
+.album-card div{font-size:12px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.album-card small{color:var(--muted)}
+/* 라이브러리 목록 */
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:10px}.bar #folder{flex:1}
+.listwrap{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:calc(100vh - 230px)}
+table{width:100%;border-collapse:collapse}th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line-soft)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--panel2)}tbody tr.on{background:var(--sel);font-weight:700}
+/* 오른쪽 대기열 */
+#queue-panel{grid-area:queue;background:var(--panel);border-left:1px solid var(--line);padding:14px 12px;overflow:auto}
+#queue-head{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin-bottom:10px}
+#queue-count{color:var(--muted);font-size:12px}
+#q-now{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:6px}
+#q-now b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#q-now small{color:var(--muted)}
+#queue-panel h3{font-size:12px;margin:16px 0 6px}
+#queue-list>div{padding:6px 8px;border-radius:8px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#queue-list>div:hover{background:var(--panel2)}#queue-list>div.on{background:var(--sel);font-weight:700}
+#queue-panel button{margin:3px 3px 3px 0;padding:5px 8px;font-size:12px}
+/* 하단 플레이어 */
+footer{grid-area:player;position:relative;display:flex;gap:9px;align-items:center;padding:10px 16px;background:var(--panel);border-top:1px solid var(--line)}
+#now-cover{width:50px;height:50px;object-fit:cover;border-radius:9px;flex:none}
+#now-wrap{flex:0 1 250px;min-width:110px}
+#now{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#now-sub{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer button{border:none;background:transparent;font-size:17px;padding:7px 8px;border-radius:50%}
+footer button:hover{background:var(--sel)}
+footer button.on{background:var(--accent);color:var(--on-accent)}
+#play{background:var(--accent);color:var(--on-accent);font-weight:800;width:46px;height:46px;font-size:19px;flex:none}
+#seek{flex:1;accent-color:var(--accent)}#vol{width:110px;accent-color:var(--accent)}
+#time{color:var(--muted);font-size:12px;white-space:nowrap}
+#ver{position:absolute;right:8px;bottom:3px;font-size:10px;opacity:.55}
+/* 도구 탭 공통 (v3 유지) */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;max-width:none;margin:0}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.grid label{display:flex;flex-direction:column;gap:4px}
+.log{background:var(--log-bg);color:var(--log-text);border:1px solid var(--line);padding:12px;border-radius:10px;white-space:pre-wrap;max-height:320px;overflow:auto;min-height:60px}
+.hint{opacity:.78}.dup{border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;word-break:break-all}
+.x-wrap{flex-wrap:wrap}.x-block{display:block;margin:8px 0}
+.x-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 12px;margin:8px 0}
+.x-warn{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:8px;padding:8px 10px;opacity:1}
+.x-tablewrap{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+.x-tablewrap table{font-size:12px}.x-tablewrap td{word-break:break-all;vertical-align:top}
+.x-tablewrap tbody tr{cursor:default}.x-clickable tbody tr{cursor:pointer}
+.x-badge{display:inline-block;padding:1px 7px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:700}
+.x-badge.dim{background:var(--badge-dim)}
+.x-group{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0}
+.x-group h5{margin:0 0 6px;font-size:12px}
+.x-rowline{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line-soft);word-break:break-all}
+.x-rowline:last-child{border-bottom:none}.x-rowline .grow{flex:1}
+.x-small{font-size:11px;opacity:.75}
+td input[type="text"],td input:not([type]){width:100%;min-width:110px;padding:4px 6px}
+#sv-slots button.on{background:var(--accent);color:var(--on-accent)}
+/* v0.5.0 뮤직서버 장르·플레이리스트·폴더·설정·다운로드 */
+#sv-nav button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.sv-view{margin-top:6px}
+.sv-chip{margin:0 6px 8px 0;border-radius:16px;background:var(--panel2)}
+.sv-chip small{color:var(--muted)}
+.sv-actions{white-space:nowrap}.sv-actions button{padding:3px 7px;margin-right:3px;font-size:12px}
+.x-filebtn{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--input);cursor:pointer}
+.x-filebtn input{display:none}
+#sv-settings-result table th{width:150px;color:var(--muted)}
+
+/* 테마 선택 */
+.theme-pick{display:flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
+.theme-pick select{padding:5px 8px}
+
+/* 장르 접기 */
+.side-collapse{display:flex;justify-content:space-between;align-items:center;width:100%;
+ margin:14px 0 6px;padding:6px 8px;border:none;background:transparent;color:var(--muted);
+ font-size:11px;font-weight:700;letter-spacing:.08em;text-align:left}
+.side-collapse:hover{background:var(--sel);color:var(--text)}
+#genre-count{color:var(--accent2)}
+#genre-arrow{letter-spacing:0;font-size:11px}
+#genres{max-height:230px;overflow:auto}
+#genres.collapsed{display:none}
+#pls{max-height:190px;overflow:auto}
+#genres div small{color:var(--muted)}
+
+/* BuffloPlayer 플레이리스트·정렬 */
+#view-title{font-size:17px;color:var(--accent2)}
+
+#pls .pl-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pls button[data-pdel]{padding:1px 7px;border:none;background:transparent;color:var(--muted);font-size:12px}
+#pls button[data-pdel]:hover{color:var(--text);background:var(--panel2)}
+th[data-sortkey]{cursor:pointer;user-select:none}th[data-sortkey]:hover{color:var(--accent2)}
+#smart-list>div{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;border-radius:8px;cursor:pointer}
+#smart-list>div:hover{background:var(--panel2)}
+#smart-list button{padding:1px 7px;border:none;background:transparent;color:var(--muted)}
+
+/* ===== BuffloPlayer v0.5.0 — 왼쪽 메뉴 구성 ===== */
+html[data-theme="deep-navy"]{color-scheme:dark;--bg:#0b0b16;--panel:#141422;--panel2:#1b1b2c;--side:#0d0d1a;--side2:#101020;
+ --line:#26263c;--line-soft:#1d1d30;--text:#f2ead8;--muted:#9a97ad;--accent:#7d94ff;--accent2:#a9baff;
+ --on-accent:#0b0f24;--sel:#23233c;--input:#12121f;--cover1:#2a2a48;--cover2:#17172a;
+ --log-bg:#080812;--log-text:#cfd6ff;--warn-bg:#2a2110;--warn-line:#8a6a2a;--badge-dim:#3a3a5c;
+ --shadow:rgba(0,0,0,.5)}
+body{font:11px "Segoe UI",system-ui,sans-serif}
+#app{grid-template-columns:222px minmax(0,1fr) 342px;grid-template-rows:64px minmax(0,1fr) 76px}
+/* 왼쪽 */
+#side{padding:18px 12px 14px;display:flex;flex-direction:column}
+#logo{font-family:"Segoe Script","Brush Script MT",cursive;font-size:21px;font-weight:700;color:var(--accent2);padding:0 10px 10px;letter-spacing:.01em}
+#logo span{color:var(--accent2)}
+#side-menu .now-link{color:var(--accent2);font-size:12px;font-weight:600;padding:8px 10px}
+.side-label{margin:12px 10px 5px;font-size:10.5px;letter-spacing:.16em}
+#side-lib,#side-system,#side-servers{display:flex;flex-direction:column;gap:3px}
+#side-lib button,#side-system button,#side-servers button{display:flex;align-items:center;gap:8px;text-align:left;border:none;background:transparent;
+ padding:5px 9px;border-radius:8px;font-size:11.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side-lib button .ic,#side-system button .ic,#side-servers button .ic{width:16px;text-align:center;color:var(--muted);flex:none}
+#side-lib button:hover,#side-system button:hover,#side-servers button:hover{background:var(--sel)}
+#side-lib button.on,#side-servers button.on{background:var(--sel);color:var(--accent2);font-weight:700;box-shadow:none}
+#side-lib button.on .ic{color:var(--accent2)}
+#pls{max-height:120px;margin-top:2px}
+#genres{max-height:130px}
+.system-label{margin-top:12px;padding-top:8px}
+#settings-box{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--panel);margin-top:8px}
+#settings-box label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:11.5px}
+#settings-box input,#settings-box select{width:100%}
+/* 상단 */
+#topbar{gap:12px;padding:12px 20px;background:var(--bg);border-bottom:1px solid var(--line-soft)}
+.searchbox{display:flex;align-items:center;gap:9px;flex:0 1 430px;background:var(--panel);border:1px solid var(--line);
+ border-radius:11px;padding:0 13px;color:var(--muted)}
+.searchbox input{flex:1;border:none;background:transparent;padding:10px 0;outline:none}
+.searchbox .search-ic{color:var(--accent2)}
+#top-now{flex:1;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.top-pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);
+ border-radius:10px;padding:7px 14px;font-weight:600;white-space:nowrap}
+.top-pill.orbit{color:var(--accent2);border-color:var(--accent)}
+.local-pill i{width:8px;height:8px;border-radius:50%;background:#ff5d73;box-shadow:0 0 8px #ff5d73;flex:none}
+.local-pill span{display:flex;flex-direction:column;line-height:1.15;font-size:11px;letter-spacing:.08em}
+.local-pill small{color:var(--muted);letter-spacing:0;font-weight:400}
+/* 가운데 앨범 그리드 */
+#center{padding:12px 16px 18px;background:linear-gradient(180deg,var(--panel),var(--bg) 240px)}
+.lib-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.lib-title{display:flex;align-items:baseline;gap:12px;margin-right:auto}
+#view-title{font-size:18px;color:var(--text);font-weight:800}
+#count{color:var(--muted);font-size:11px}
+.toolbar-pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tool-pill,.pill-select{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);
+ border-radius:9px;padding:5px 9px;font-size:11px;color:var(--text)}
+.tool-pill:hover{border-color:var(--accent)}
+.tool-pill.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+.pill-select select{border:none;background:transparent;padding:0;outline:none;color:var(--text)}
+.pill-select select option{background:var(--panel);color:var(--text)}
+.view-toggle{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.view-toggle button{border:none;background:transparent;padding:8px 12px;border-radius:0}
+.view-toggle button.on{background:var(--accent);color:var(--on-accent)}
+#album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 13px;align-items:start}
+#album-grid[hidden]{display:none}
+.album-tile{cursor:pointer;min-width:0}
+.tile-cover{position:relative;aspect-ratio:1;border-radius:13px;overflow:hidden;
+ background:linear-gradient(145deg,var(--cover1),var(--cover2));box-shadow:0 10px 24px var(--shadow)}
+.tile-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.tile-actions{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;
+ background:rgba(5,5,16,.38);opacity:0;transition:opacity .15s}
+.album-tile:hover .tile-actions{opacity:1}
+.tile-actions button{width:52px;height:40px;border:none;border-radius:22px;background:rgba(150,170,255,.88);
+ color:#10142e;font-size:17px;font-weight:800}
+.tile-actions button:hover{background:#b9c6ff}
+.tile-meta{background:var(--panel2);border-radius:0 0 13px 13px;padding:11px 13px 12px;margin-top:-13px;position:relative;
+ display:flex;flex-direction:column;gap:2px}
+.tile-meta b{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile-meta span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile-meta small{color:var(--muted);font-size:11.5px}
+.grid-empty,.grid-note{grid-column:1/-1;color:var(--muted);padding:44px 10px;text-align:center;font-size:15px}
+/* 선택 바/리스트: Multi-select일 때만 */
+#sel-bar{display:none;margin-bottom:12px}
+body.multi #sel-bar{display:flex}
+body:not(.multi) .listwrap th:first-child,body:not(.multi) .listwrap td:first-child{display:none}
+.listwrap{max-height:none;border-radius:13px}
+.listwrap td,.listwrap th{padding:9px 11px}
+/* 오른쪽 Queue */
+#queue-panel{padding:16px 16px 12px;background:var(--side);display:flex;flex-direction:column}
+#queue-head{font-size:13px;margin-bottom:4px}
+#queue-count{font-size:13px}
+#q-format{color:var(--muted);font-size:11px;letter-spacing:.06em;text-align:center;padding:7px 0;border-bottom:1px solid var(--line-soft);min-height:28px}
+#q-now-wrap{display:flex;gap:13px;align-items:center;padding:14px 2px 10px}
+#q-cover{width:82px;height:82px;object-fit:cover;border-radius:10px;background:linear-gradient(145deg,var(--cover1),var(--cover2));flex:none}
+#q-now{min-width:0;display:flex;flex-direction:column;gap:2px;background:none;border:none;padding:0;margin:0}
+#q-now b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#q-now small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#q-controls{display:flex;justify-content:space-between;gap:4px;padding:4px 0 13px;border-bottom:1px solid var(--line-soft)}
+#q-controls button{width:34px;height:34px;border:none;border-radius:50%;background:var(--panel2);font-size:14px;padding:0}
+#q-controls button:hover{background:var(--sel);color:var(--accent2)}
+.queue-next-label{color:var(--muted);font-size:12.5px;margin:14px 2px 7px}
+#upcoming{overflow:auto;min-height:120px}
+#upcoming>div,.tracklist>div{gap:11px;padding:6px 6px}
+.row-cover{width:42px;height:42px;object-fit:cover;border-radius:7px;background:linear-gradient(145deg,var(--cover1),var(--cover2));flex:none}
+.row-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.row-main .tt{font-weight:600}
+.row-main .ta{max-width:none;font-size:12px}
+.row-fav{border:none;background:transparent;color:var(--muted);font-size:15px;padding:4px;flex:none}
+.row-fav:hover{color:#ff7d95;background:transparent}
+.q-empty{color:var(--muted);padding:14px 6px}
+#queue-panel-body{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:4px}
+#queue-foot{display:flex;justify-content:space-around;gap:8px;margin-top:auto;padding-top:13px;
+ border-top:1px solid var(--line-soft);color:var(--muted);font-size:12.5px}
+#queue-foot .on{color:var(--accent2);font-weight:700}
+/* 하단 플레이어 */
+footer{gap:7px;padding:9px 18px;background:var(--side)}
+#now-cover{width:54px;height:54px;border-radius:8px}
+#now-wrap{flex:0 1 230px}
+#now{font-size:14.5px}
+.foot-spacer{flex:0 1 90px}
+footer button{font-size:15px;color:var(--text)}
+#play{width:50px;height:50px;background:var(--accent);color:var(--on-accent);font-size:19px}
+#seek{appearance:none;-webkit-appearance:none;height:30px;background:transparent;cursor:pointer}
+#seek::-webkit-slider-runnable-track{height:22px;border-radius:4px;
+ background:repeating-linear-gradient(90deg,var(--badge-dim) 0 2px,transparent 2px 7px);opacity:.75}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:26px;background:var(--accent2);border:none;margin-top:-2px}
+#seek::-moz-range-track{height:22px;background:repeating-linear-gradient(90deg,var(--badge-dim) 0 2px,transparent 2px 7px)}
+#seek::-moz-range-thumb{width:3px;height:26px;background:var(--accent2);border:none;border-radius:0}
+#time-cur,#time-dur{color:var(--muted);font-size:12px;white-space:nowrap}
+.foot-icons{color:var(--muted);padding:0 3px}
+#vol{width:118px}
+@media(max-width:1280px){#app{grid-template-columns:198px minmax(0,1fr) 300px}.top-pill.local-pill{display:none}}
+
+/* ===== BuffloPlayer v0.5.0 — ag-grid 리스트 (깨짐 수정) ===== */
+.ag-host{height:calc(100vh - 205px);min-height:340px;border:1px solid var(--line);
+ border-radius:13px;overflow:hidden;background:var(--panel)}
+.ag-host[hidden]{display:none}
+.side-grid{height:120px;min-height:80px;border:1px solid var(--line-soft);
+ border-radius:10px;overflow:hidden;background:var(--panel)}
+#pls.side-grid{max-height:none;height:120px}
+#genres.side-grid{max-height:none;height:132px}
+#genres.collapsed{display:none}
+.queue-grid-host{flex:1;min-height:150px;border:1px solid var(--line-soft);
+ border-radius:10px;overflow:hidden;background:var(--panel)}
+.sv-ag-grid{height:calc(100vh - 430px);min-height:240px;border:1px solid var(--line);
+ border-radius:10px;overflow:hidden;margin:8px 0}
+.sv-simple-grid{height:240px;min-height:140px;border:1px solid var(--line);
+ border-radius:10px;overflow:hidden;margin:8px 0}
+.grid-cover{object-fit:cover;border-radius:6px;display:block;background:rgba(127,127,127,.25);
+ background:linear-gradient(145deg,var(--cover1),var(--cover2))}
+.grid-actions{display:flex;gap:4px;align-items:center;height:100%}
+.grid-btn{padding:2px 7px;font-size:12px;border-radius:7px;white-space:nowrap;
+ border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer}
+.grid-btn:hover{border-color:var(--accent);color:var(--accent2)}
+.grid-fav{border:none;background:transparent;font-size:15px;color:var(--muted)}
+.grid-fav:hover{color:#ff7d95}
+.grid-two-line{display:flex;flex-direction:column;justify-content:center;min-width:0;line-height:1.3}
+.grid-two-line b,.grid-two-line small{display:block;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+.grid-two-line small{color:var(--muted);font-size:12px}
+.ag-row.grid-now{background:var(--sel)!important;font-weight:700}
+.ag-row.grid-side-on{background:var(--sel)!important;color:var(--accent2);font-weight:700}
+.ag-cell{display:flex;align-items:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid-menu{position:fixed;z-index:999;min-width:196px;padding:6px;display:flex;flex-direction:column;
+ background:var(--panel);border:1px solid var(--line);border-radius:11px;box-shadow:0 12px 32px var(--shadow)}
+.grid-menu button{text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:8px;color:var(--text)}
+.grid-menu button:hover{background:var(--sel)}
+/* Now Playing 작은 목록: 고정 열 CSS 그리드 + 말줄임 (span inline이라 깨지던 것 수정) */
+.tracklist>div{display:grid;grid-template-columns:42px minmax(0,1fr) 36px;gap:11px;align-items:center}
+.tracklist .row-main{min-width:0;display:flex;flex-direction:column}
+.tracklist .tt,.tracklist .ta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none}
+#smart-list>div{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:6px;align-items:center}
+#smart-list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 남은 표(서버 설정 등)도 칸이 밀리지 않게 */
+.x-tablewrap table{table-layout:fixed}
+.x-tablewrap th,.x-tablewrap td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sv-settings-result td{white-space:normal;word-break:break-all}
+
+/* v0.4.0 원본 플레이리스트 선택 창 (frontend/dist/app.js openPlaylistPicker 이식) */
+.sv-picker{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:200}
+.sv-picker[hidden]{display:none}
+.sv-picker-box{background:var(--panel,#1b1b2c);color:var(--text,#f2ead8);border:1px solid var(--border,#333);border-radius:12px;padding:18px;width:min(440px,92vw);max-height:82vh;display:flex;flex-direction:column;gap:10px}
+.sv-picker-list{overflow:auto;display:flex;flex-direction:column;gap:6px}
+.sv-picker-list button{text-align:left;padding:9px 12px}
+.sv-picker-row{display:flex;gap:8px}.sv-picker-row input{flex:1}
+
+/* v0.5.0 작은 폰트·행 높이 */
+.ag-theme-quartz{--ag-font-size:11px}
+.grid-btn{font-size:11px;padding:1px 6px}
+.grid-two-line small{font-size:10.5px}
+#sv-log{font-size:11px}
+.hint{font-size:11px}
+
+/* v0.6.0 서버 연결 메뉴 항상 보이게: 왼쪽 메뉴 맨 위, 눌리지 않게 고정 */
+#side{overflow-y:auto;overflow-x:hidden}
+#side>*{flex-shrink:0}
+#settings-box[hidden]{display:none}
+.server-label{color:var(--accent2);font-size:11.5px;margin-top:10px}
+#side-servers{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:6px}
+#side-servers button{font-size:12px;padding:7px 9px}
+#side-server-settings{color:var(--accent2);font-weight:700}
+
+/* ===== v0.7.0 — 원래 초록색 · 좌우 3단 · 상단/하단 버튼 ===== */
+#app{grid-template-columns:222px minmax(0,1fr) 342px;grid-template-rows:58px minmax(0,1fr) 82px;
+ grid-template-areas:"top top top" "side center queue" "player player player"}
+#topbar{background:linear-gradient(180deg,var(--side2),var(--side));border-bottom:1px solid var(--line);padding:8px 16px}
+#top-logo{font-size:19px;font-weight:800;color:var(--accent2);white-space:nowrap}
+#top-logo span{color:var(--text)}
+#top-nav{display:flex;gap:6px;flex:none}
+#top-nav button{padding:7px 13px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:600;white-space:nowrap}
+#top-nav button:hover{border-color:var(--accent);color:var(--accent2)}
+#top-nav button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#side{border-right:1px solid var(--line)}
+#queue-panel{border-left:1px solid var(--line)}
+footer{background:linear-gradient(0deg,var(--side2),var(--side));border-top:1px solid var(--line);padding:10px 18px}
+footer button{border:1px solid transparent}
+footer button:hover{border-color:var(--line)}
+@media(max-width:1280px){#app{grid-template-columns:198px minmax(0,1fr) 300px}#top-nav button{padding:7px 9px}}
+
+/* v0.15.0 MP3 Player Pro식 정리 */
+#app{grid-template-columns:205px 258px minmax(0,1fr) 318px;grid-template-areas:"top top top top" "side pro center queue" "player player player player"}
+#pro-col{grid-area:pro;background:var(--side);border-right:1px solid var(--line);padding:10px 8px;overflow:auto;display:flex;flex-direction:column;gap:10px;min-height:0}
+.pro-box{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel);min-height:0}
+.pro-dir{flex:1.2;overflow:auto}.pro-genre{flex:1;overflow:auto}
+.pro-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;color:var(--accent2)}
+.pro-dir-item{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:none;background:transparent;padding:4px 6px;border-radius:6px;font-size:11.5px;color:var(--text)}
+.pro-dir-item:hover,.pro-dir-item.on{background:var(--sel);color:var(--accent2)}
+.pro-dir-item em{font-style:normal;color:var(--muted)}
+#album-strip{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+#album-strip-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.album-strip-item{flex:0 0 118px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:8px;text-align:left;color:var(--text);display:flex;flex-direction:column;gap:3px;font-size:11.5px}
+.album-strip-item:hover{border-color:var(--accent)}
+.album-strip-cover{height:72px;display:grid;place-items:center;background:var(--sel);border-radius:7px;font-size:26px;color:var(--accent2)}
+.album-strip-cover{position:relative;overflow:hidden}
+.album-strip-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.album-strip-cover.has-cover img{display:block}
+.album-strip-item span,.album-strip-item small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.album-strip-item small{color:var(--muted)}
+#now-info-head{font-size:12px;font-weight:700;color:var(--accent2);margin-bottom:8px}
+@media(max-width:1280px){#app{grid-template-columns:190px 220px minmax(0,1fr) 282px}}
+
+/* v25: 내장 Tocata 하나만 표시 */
+#tabs{display:none!important}
+[hidden]{display:none!important}
+#upcoming .grid-cover{width:32px;height:32px}
+
+/* v24 앨범줄이 리스트 위에서 바로 보이게 */
+#album-strip{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 10px;padding:8px 10px 4px}
+.album-strip-cover{height:58px}
+#album-more{grid-column:1/-1}
+
+/* v32 선택 곡 상세 정보 */
+#track-detail{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px;margin:6px 0 10px}
+.td-head{display:flex;justify-content:space-between;align-items:center;color:var(--accent2);margin-bottom:8px}
+.td-head span{color:var(--muted);font-size:10px}
+.td-top{display:flex;gap:10px;align-items:center;margin-bottom:8px;min-width:0}
+#td-cover{width:64px;height:64px;object-fit:cover;border-radius:9px;background:linear-gradient(135deg,var(--cover1),var(--cover2));flex:none}
+.td-title{min-width:0;display:flex;flex-direction:column;gap:2px}
+.td-title b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-title small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-row{display:flex;gap:8px;padding:3px 0;border-top:1px solid var(--line-soft);line-height:1.45}
+.td-row span{flex:none;width:64px;color:var(--muted)}
+.td-row b{flex:1;min-width:0;font-weight:600;word-break:break-all}
+
+/* v33 화면 깨진 부분만 정리 (구조는 그대로) */
+#now-info-head{display:none} /* Queue 제목과 겹치는 중복 제목줄만 숨김 */
+#queue-panel-body>div>h3:first-child{display:none} /* 위 Queue 제목과 같은 제목 중복 제거 */
+#td-rows{max-height:216px;overflow:auto} /* 선택 곡 정보가 길어 아래 대기열을 밀어내지 않게 */
+#upcoming{height:172px;min-height:172px;flex:none} /* 다음 곡 행이 반쯤 잘려 보이지 않게 */
+#q-now-wrap{padding:10px 2px 6px}
+#q-cover{width:64px;height:64px}
+.ag-cell{padding-left:8px;padding-right:8px}
+.grid-actions{gap:3px}
+.grid-btn{padding:1px 5px}
+
+/* v0.34.0 상단 오른쪽 서버 탭 */
+#server-tabs{display:flex;gap:4px;margin-left:auto;flex:none}
+#server-tabs button{padding:7px 11px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:600;white-space:nowrap;color:inherit}
+#server-tabs button:hover{border-color:var(--accent);color:var(--accent2)}
+#server-tabs button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#server-settings-btn{flex:none}
+@media(max-width:1280px){#server-tabs button{padding:7px 7px}}
+
+/* v0.35.0 설정 팝업 */
+#settings-box{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:18px;margin:0;border:0}
+#settings-box[hidden]{display:none}
+.settings-modal{width:min(640px,96vw);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.settings-head{display:flex;align-items:center;gap:10px}.settings-head .hint{flex:1}
+.cfg-sec{border:1px solid var(--line);border-radius:11px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.cfg-sec h4{margin:0}.cfg-sec label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:11.5px}
+.cfg-sec input,.cfg-sec select{width:100%}
+.cfg-sec.on{outline:2px solid var(--accent,#2e7d4f)}
+.settings-foot{position:sticky;bottom:0;background:var(--panel);padding-top:8px}
+
+/* v0.37.0 Tocata: 가운데는 노래 리스트만, 설정은 팝업으로 */
+#sv-listbar{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+#sv-listbar b{font-size:15px;color:var(--accent2);white-space:nowrap}
+#sv-listbar #sv-lib-q{flex:1;min-width:120px}
+#sv-pl-add-selected{flex:none;background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700;padding:7px 13px}
+#tab-server.on{height:100%}
+#panel-tocata.tocata-mode{display:flex;flex-direction:column;height:100%;min-height:0}
+/* v0.16.0: 내부/외부 공통 화면. 제목·설명·목록바(노래검색/정렬/플레이리스트추가)·
+   탭줄(라이브러리/장르/플레이리스트/폴더/설정)·선택버튼줄·페이지 문구는 양쪽 다 숨긴다.
+   검색은 상단 검색, 정렬은 열 제목/연도순, 플레이리스트 추가는 우클릭·왼쪽 +새 플레이리스트,
+   장르는 2단 장르 열로 대체한다. DOM/핸들러는 지우지 않아 기능 코드는 그대로다. */
+#panel-tocata.tocata-mode #sv-panel-title,
+#panel-tocata.tocata-mode #sv-panel-hint,
+#panel-tocata.tocata-mode #sv-listbar,
+#panel-tocata.tocata-mode #sv-pagebar,
+#panel-tocata.tocata-mode #sv-nav,
+#panel-tocata.tocata-mode #sv-selbar,
+#panel-tocata.tocata-mode #sv-log,
+#panel-tocata.tocata-mode .sv-lib-tools,
+#panel-tocata.tocata-mode .sv-lib-hint,
+#panel-tocata.tocata-mode #sv-view-library>h4{display:none!important}
+#panel-tocata.tocata-mode .sv-view{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:0}
+#panel-tocata.tocata-mode .sv-view[hidden]{display:none!important}
+#panel-tocata.tocata-mode #sv-lib-results,
+#panel-tocata.tocata-mode #sv-pl-tracks{flex:1;min-height:0;display:flex;flex-direction:column}
+#panel-tocata.tocata-mode .sv-ag-grid{flex:1;height:auto;min-height:0;margin:0}
+#panel-tocata.tocata-mode #sv-view-playlists>*:not(#sv-pl-tracks):not(#sv-pl-title){display:none!important}
+#panel-tocata.tocata-mode #sv-pl-title{margin:0 0 8px}
+/* 리스트 행: 표지 아이콘·재생·즐겨찾기 버튼 정렬 */
+.grid-cover-cell{padding-left:6px!important;padding-right:6px!important}
+.grid-cover-wrap{position:relative;width:32px;height:32px;flex:none;display:grid;place-items:center;
+ border-radius:7px;background:linear-gradient(145deg,var(--cover1),var(--cover2));color:var(--accent2);font-size:15px;overflow:hidden}
+.grid-cover-wrap .grid-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:7px}
+.grid-action-cell{padding-left:6px!important;padding-right:6px!important}
+.grid-actions{display:flex;gap:5px;align-items:center;justify-content:flex-end;height:100%;width:100%}
+.grid-action-cell .grid-btn{flex:none;width:32px;height:27px;padding:0;display:inline-grid;place-items:center;
+ font-size:13px;line-height:1;border-radius:8px}
+.grid-btn-play{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-size:12px}
+.grid-btn-play:hover{background:var(--accent2);color:var(--on-accent)}
+.grid-btn-fav{font-size:16px;color:var(--muted)}
+.grid-btn-fav.on{color:#ffb02e;border-color:#ffb02e}
+.grid-btn-fav:hover{color:#ffb02e}
+.grid-btn-add{font-weight:800;color:var(--accent2)}
+
+/* v0.38.0 Queue: 상단 큰 사진 1개 + 재생 버튼들, 아래 다음 곡 5개 */
+#q-now-wrap{flex-direction:column;align-items:stretch;gap:8px;padding:8px 2px 4px}
+#q-cover{width:100%;height:190px;border-radius:12px}
+#q-now{text-align:left}
+#q-now b{font-size:14px}
+#q-controls{justify-content:center;gap:7px;padding:6px 0 10px}
+#q-controls #q-play{width:46px;height:46px;background:var(--accent);color:var(--on-accent);font-size:17px;font-weight:800}
+#upcoming{height:202px;min-height:202px;flex:none} /* 다음 곡 5행(40px) */
+#track-detail{margin-top:10px}
+
+
+/* v0.39.0 가운데 라이브러리/재생목록 탭 + 우클릭 메뉴 + 오른쪽 앨범사진 */
+#center{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#center .ag-host{height:calc(100vh - 255px)}
+#center .sv-ag-grid{height:calc(100vh - 480px)}
+#panel-tocata.tocata-mode .sv-ag-grid{height:auto}
+#center-tabs{display:flex;align-items:center;gap:6px;flex:none;margin:0 0 10px}
+#center-tabs button{padding:8px 18px;border-radius:10px;background:var(--panel);border:1px solid var(--line);
+ font-weight:700;font-size:12.5px;color:var(--text);white-space:nowrap;cursor:pointer}
+#center-tabs button:hover{border-color:var(--accent);color:var(--accent2)}
+#center-tabs button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#center-tab-hint{margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#center>.tab{flex:1;min-height:0;overflow:auto}
+#center>.tab:not(.on){display:none}
+.grid-menu{min-width:232px}
+.grid-menu .menu-sep{height:1px;background:var(--line);margin:4px 2px}
+.grid-menu button:disabled{opacity:.45;cursor:default}
+.grid-menu button:disabled:hover{background:transparent}
+#q-now-wrap{position:relative}
+#q-cover{background:linear-gradient(145deg,var(--cover1),var(--cover2));object-fit:cover;display:block}
+#q-cover:not([src]){min-height:190px}
+
+/* v0.40.0 서버별 배경색: 로컬 초록 / Tocata 곤색 / VuIO 어두운빨강 / LMS 어두운회색 / Gonic 어두운갈색.
+   테마(카라멜 등)보다 뒤에 선언 + data-theme 동시 지정으로 서버색이 우선한다. 글자는 밝은 색으로 가독성 유지. */
+html[data-server="local"],html[data-theme][data-server="local"]{color-scheme:dark;--bg:#050807;--panel:#0c1210;--panel2:#122019;--side:#07100c;--side2:#0a1710;
+ --line:#1f3a2d;--line-soft:#16281e;--text:#e6f2ea;--muted:#93b3a1;--accent:#159947;--accent2:#35d07f;
+ --on-accent:#04150a;--sel:#173d28;--input:#0a1510;--cover1:#123524;--cover2:#0a2417;
+ --log-bg:#030605;--log-text:#b9e6c8;--warn-bg:#2a2110;--warn-line:#8a6a2a;--badge-dim:#33503f;--shadow:rgba(0,0,0,.45)}
+html[data-server="tocata"],html[data-theme][data-server="tocata"]{color-scheme:dark;--bg:#050b21;--panel:#0a1738;--panel2:#10224e;--side:#060f2b;--side2:#0a183e;
+ --line:#243a75;--line-soft:#16295c;--text:#e8eeff;--muted:#9db1e0;--accent:#2f5fe0;--accent2:#7ea2ff;
+ --on-accent:#f2f6ff;--sel:#1b3478;--input:#081331;--cover1:#1d3572;--cover2:#0d1c46;
+ --log-bg:#030818;--log-text:#c9d8ff;--warn-bg:#2a2110;--warn-line:#8a6a2a;--badge-dim:#2c447e;--shadow:rgba(0,0,0,.5)}
+html[data-server="vuio"],html[data-theme][data-server="vuio"]{color-scheme:dark;--bg:#180404;--panel:#2a0909;--panel2:#3a1010;--side:#1e0606;--side2:#2c0a0a;
+ --line:#5c2222;--line-soft:#431616;--text:#ffecec;--muted:#d8a3a3;--accent:#c23b3b;--accent2:#ff7a7a;
+ --on-accent:#fff2f2;--sel:#571c1c;--input:#220707;--cover1:#5c1d1d;--cover2:#360d0d;
+ --log-bg:#120202;--log-text:#ffd2d2;--warn-bg:#33200c;--warn-line:#9a6a2a;--badge-dim:#663030;--shadow:rgba(0,0,0,.5)}
+html[data-server="lms"],html[data-theme][data-server="lms"]{color-scheme:dark;--bg:#101010;--panel:#1b1b1b;--panel2:#262626;--side:#141414;--side2:#1e1e1e;
+ --line:#3d3d3d;--line-soft:#2c2c2c;--text:#f0f0f0;--muted:#a8a8a8;--accent:#6e6e6e;--accent2:#c9c9c9;
+ --on-accent:#ffffff;--sel:#383838;--input:#161616;--cover1:#3a3a3a;--cover2:#242424;
+ --log-bg:#0a0a0a;--log-text:#e2e2e2;--warn-bg:#2e2614;--warn-line:#8a6a2a;--badge-dim:#4a4a4a;--shadow:rgba(0,0,0,.5)}
+html[data-server="gonic"],html[data-theme][data-server="gonic"]{color-scheme:dark;--bg:#170d04;--panel:#281806;--panel2:#38220b;--side:#1e1206;--side2:#2c1b08;
+ --line:#5c3d1a;--line-soft:#422b11;--text:#fff3e2;--muted:#d3b18c;--accent:#a66a24;--accent2:#e0a44f;
+ --on-accent:#fff8ec;--sel:#543712;--input:#201304;--cover1:#5c3a15;--cover2:#382208;
+ --log-bg:#100802;--log-text:#ffe3ba;--warn-bg:#33200c;--warn-line:#9a6a2a;--badge-dim:#66451f;--shadow:rgba(0,0,0,.5)}
+/* 서버 탭 버튼도 각 서버색으로 구분 */
+#server-tabs [data-server-tab="local"]{border-color:#1f6b3d}
+#server-tabs [data-server-tab="tocata"]{border-color:#2f5fe0}
+#server-tabs [data-server-tab="vuio"]{border-color:#c23b3b}
+#server-tabs [data-server-tab="lms"]{border-color:#6e6e6e}
+#server-tabs [data-server-tab="gonic"]{border-color:#a66a24}
+
+/* ===== BuffloSonic v0.2.0 =====
+   공통 테마 6종 (BuffloTree/BuffloZip와 동일, themes/bufflo-themes.css 기준).
+   서버별 배경색(data-server)보다 뒤 + 높은 특이도로 테마가 우선한다. */
+html[data-theme="dark-green"][data-server]{color-scheme:dark;--bg:#050807;--panel:#0c1210;--panel2:#122019;--side:#07100c;--side2:#0a1710;--line:#1f3a2d;--line-soft:#16281e;--text:#e6f2ea;--muted:#93b3a1;--accent:#159947;--accent2:#35d07f;--on-accent:#04150a;--sel:#173d28;--hover:#122019;--input:#0a1510;--danger:#ff8a7a;--cover1:#123524;--cover2:#0a2417;--log-bg:#030605;--log-text:#b9e6c8;--warn-bg:#2a2110;--warn-line:#8a6a2a;--badge-dim:#33503f;--shadow:rgba(0,0,0,.45)}
+html[data-theme="navy"][data-server]{color-scheme:dark;--bg:#070b14;--panel:#0d1526;--panel2:#14203a;--side:#0a1120;--side2:#0d1830;--line:#24365c;--line-soft:#182642;--text:#e8eefc;--muted:#93a5c9;--accent:#2f5fd0;--accent2:#8fb0ec;--on-accent:#ffffff;--sel:#1b2a47;--hover:#14203a;--input:#0a1222;--danger:#ff8a7a;--cover1:#1d3572;--cover2:#0d1c46;--log-bg:#030818;--log-text:#c9d8ff;--warn-bg:#2a2110;--warn-line:#8a6a2a;--badge-dim:#2c447e;--shadow:rgba(0,0,0,.5)}
+html[data-theme="dark-gray"][data-server]{color-scheme:dark;--bg:#111214;--panel:#1a1c1f;--panel2:#22252a;--side:#141619;--side2:#1a1d21;--line:#34383f;--line-soft:#26292f;--text:#eceff3;--muted:#a3abb6;--accent:#8a94a6;--accent2:#c2cad6;--on-accent:#111214;--sel:#2c313a;--hover:#22252a;--input:#15171a;--danger:#ff8a7a;--cover1:#3a3f47;--cover2:#23262c;--log-bg:#0a0b0c;--log-text:#e2e6ec;--warn-bg:#2e2614;--warn-line:#8a6a2a;--badge-dim:#4a505c;--shadow:rgba(0,0,0,.5)}
+html[data-theme="caramel"][data-server]{color-scheme:light;--bg:#f3e6d3;--panel:#fffaf0;--panel2:#fbf3e2;--side:#fffaf0;--side2:#f6ead2;--line:#d8c3a5;--line-soft:#ead9c2;--text:#43301f;--muted:#7a5c3e;--accent:#b7793c;--accent2:#8a5a24;--on-accent:#ffffff;--sel:#f0dcba;--hover:#f7ead2;--input:#ffffff;--danger:#a33327;--cover1:#e8cf9f;--cover2:#c98d4b;--log-bg:#2b2118;--log-text:#f3e2c7;--warn-bg:#fdf0d8;--warn-line:#d8a05a;--badge-dim:#cbb894;--shadow:rgba(120,80,30,.12)}
+html[data-theme="light-gray"][data-server]{color-scheme:light;--bg:#e8e9eb;--panel:#f7f7f8;--panel2:#eff0f2;--side:#f1f2f3;--side2:#e6e7e9;--line:#c9ccd1;--line-soft:#dde0e4;--text:#2b2e33;--muted:#666c75;--accent:#6b7280;--accent2:#4b5563;--on-accent:#ffffff;--sel:#dde1e6;--hover:#eceef0;--input:#ffffff;--danger:#a33327;--cover1:#cfd3d8;--cover2:#9aa0a8;--log-bg:#23262b;--log-text:#e8eaed;--warn-bg:#fdf0d8;--warn-line:#d8a05a;--badge-dim:#b6bbc2;--shadow:rgba(40,45,55,.12)}
+html[data-theme="slate"][data-server]{color-scheme:light;--bg:#e4e9ef;--panel:#f7f9fc;--panel2:#edf1f6;--side:#eef2f7;--side2:#e2eaf2;--line:#c2cedd;--line-soft:#d6dfea;--text:#26313f;--muted:#647488;--accent:#4a6a8a;--accent2:#36536f;--on-accent:#ffffff;--sel:#d7e2ee;--hover:#e6edf5;--input:#ffffff;--danger:#a33327;--cover1:#b9cadd;--cover2:#7d99b5;--log-bg:#1c2733;--log-text:#dbe7f2;--warn-bg:#fdf0d8;--warn-line:#d8a05a;--badge-dim:#a9bccd;--shadow:rgba(38,55,75,.14)}
+#server-tabs button{border-color:var(--line)}
+#server-tabs button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* BuffloZip 방식 버튼: 아이콘 위, 이름 아래 */
+.zip-btn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ background:transparent;border:1px solid transparent;border-radius:8px;padding:4px 10px;
+ color:var(--text);font-size:10.5px;line-height:1.2;white-space:nowrap;cursor:pointer}
+.zip-btn .ic{font-size:19px;line-height:1.1}
+.zip-btn:hover{background:var(--panel);border-color:var(--line)}
+.zip-btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+#server-tabs{align-items:stretch}
+#server-tabs .zip-btn{padding:3px 12px}
+.theme-pick{flex:none}
+.theme-pick select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 8px}
+
+/* 오른쪽 재생 화면: 버튼 5열 아이콘+이름, 텍스트 안 잘리게 줄바꿈 */
+#q-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;justify-content:stretch}
+#q-controls .zip-btn{width:auto;height:auto;min-height:48px;padding:4px 2px;border-radius:9px;background:transparent}
+#q-controls .zip-btn:hover{background:var(--sel);color:var(--accent2)}
+#q-controls #q-play{background:var(--accent);color:var(--on-accent);width:auto;height:auto}
+#q-now-wrap{flex-direction:column;align-items:stretch;gap:8px}
+#q-cover-wrap{position:relative;width:100%;height:190px;border-radius:12px;overflow:hidden;
+ background:linear-gradient(145deg,var(--cover1),var(--cover2));display:grid;place-items:center}
+#q-cover-ph{font-size:56px;color:var(--accent2);opacity:.75}
+#q-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px;opacity:0}
+#q-cover.cover-ok{opacity:1}
+#q-now b,#q-now small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
+#q-now b{font-size:14px}
+#queue-foot{flex-wrap:wrap}
+.td-title b,.td-title small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#now-wrap{flex:0 1 260px;min-width:130px}
+#now,#now-sub{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.3}
+#now{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#top-now{white-space:normal;overflow-wrap:anywhere}
+/* 깨진 표지 아이콘 숨김: 로드 성공(cover-ok) 전에는 자리표시/배경만 */
+img.grid-cover,img.row-cover,#hero-cover,#td-cover,#now-cover,.tile-cover img,.album-strip-cover img{opacity:0}
+img.grid-cover.cover-ok,img.row-cover.cover-ok,#hero-cover.cover-ok,#td-cover.cover-ok,
+#now-cover.cover-ok,.tile-cover img.cover-ok,.album-strip-cover img.cover-ok{opacity:1}
+/* 하단 재생 버튼도 Zip 방식 */
+footer .zip-btn{border-radius:9px;padding:3px 9px}
+footer .zip-btn .ic{font-size:17px}
+#play.zip-btn{width:auto;height:auto;min-width:58px;border-radius:12px;padding:4px 12px}
+#mute.zip-btn{flex:none}
+@media(max-width:1280px){.theme-pick select{max-width:118px}#server-tabs .zip-btn{padding:3px 7px}}
+#sv-pagebar{flex:none;align-items:center;gap:10px;margin:0 0 8px}
+#sv-pagebar:empty{display:none}
+#sv-lib-more{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+
+
+/* ===== BuffloSonic v0.4.0 — 테마 8종 =====
+   왼쪽 메뉴 / 가운데 곡 목록 / 오른쪽 Queue·현재곡 / 하단 재생바.
+   다른 MP3 앱 공통 파일: themes/bufflo-themes.css + themes/bufflo-mp3-layout.css */
+html[data-theme="deep-navy"][data-server]{color-scheme:dark;--bg:#0d0d1a;--panel:#151526;--panel2:#202036;--side:#0e0e1c;--side2:#121224;--line:#2b2b47;--line-soft:#20203a;--text:#f3ead7;--muted:#a8a2ba;--accent:#7d94ff;--accent2:#a9baff;--on-accent:#0b0f24;--sel:#262642;--hover:#202036;--input:#19192c;--danger:#ff8a9a;--cover1:#2a2a48;--cover2:#17172a;--log-bg:#080812;--log-text:#cfd6ff;--warn-bg:#2a2110;--warn-line:#8a6a2a;--badge-dim:#3a3a5c;--shadow:rgba(0,0,0,.5)}
+html[data-theme="onyx-green"][data-server]{color-scheme:dark;--bg:#000000;--panel:#121212;--panel2:#1f1f1f;--side:#121212;--side2:#181818;--line:#2a2a2a;--line-soft:#232323;--text:#ffffff;--muted:#b3b3b3;--accent:#1ed760;--accent2:#1ed760;--on-accent:#000000;--sel:#232323;--hover:#1a1a1a;--input:#242424;--danger:#ff8a7a;--cover1:#2a2a2a;--cover2:#181818;--log-bg:#000000;--log-text:#d9f7e3;--warn-bg:#2e2614;--warn-line:#8a6a2a;--badge-dim:#3a3a3a;--shadow:rgba(0,0,0,.55)}
+
+/* 카드 패널 + 하단바. 디렉토리/장르는 2단 열로 옮긴다(layout-modes.js). */
+#app{grid-template-columns:228px minmax(0,1fr) 344px;grid-template-rows:62px minmax(0,1fr) 86px;
+ grid-template-areas:"top top top" "side center queue" "player player player";
+ gap:8px;padding:8px;background:var(--bg)}
+#topbar,#side,#center,#queue-panel{border:1px solid var(--line-soft);border-radius:14px;min-height:0}
+#topbar{padding:8px 14px;background:var(--panel)}
+#top-logo{font-family:"Segoe Script","Brush Script MT",cursive;font-size:21px;color:var(--accent2)}
+#top-logo span{color:var(--accent2)}
+#logo{display:none} /* 로고는 상단 왼쪽 한 곳만 */
+#top-nav{display:none} /* 앨범/곡/지금재생은 왼쪽 메뉴에서 (중복 제거) */
+.searchbox{flex:1 1 420px;max-width:560px;border-radius:999px;background:var(--input);border-color:transparent;padding:0 16px}
+.searchbox input{padding:11px 0;font-size:12.5px}
+#top-now{flex:0 1 auto;max-width:220px}
+#side{background:var(--side);padding:14px 10px}
+#side-menu .now-link{color:var(--accent2)}
+#side-lib button,#side-system button,#side-disk button{border-radius:9px;padding:7px 10px}
+#side-lib button.on{background:var(--sel);color:var(--accent2)}
+#pro-col{grid-area:auto;background:transparent;border:0;padding:0;overflow:visible;display:flex;flex-direction:column;gap:8px;margin-top:10px}
+#pro-col .pro-box{background:transparent;border:0;padding:0;overflow:visible}
+#pro-col .pro-dir{max-height:190px;overflow:auto}
+#pro-col .pro-head{color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-size:10.5px}
+#album-strip{display:none!important} /* 가운데는 곡/앨범 본 목록만 (중복 앨범줄 제거) */
+#center{background:linear-gradient(180deg,var(--panel2),var(--panel) 260px);padding:16px 18px}
+#center-tabs button{border-radius:999px;padding:7px 16px;background:var(--panel2);border-color:transparent}
+#center-tabs button.on{background:var(--accent);color:var(--on-accent)}
+.lib-title #view-title{font-size:22px}
+.ag-host,.sv-ag-grid{border-radius:12px;border-color:transparent;background:var(--panel)}
+.album-tile{background:var(--panel2);border-radius:12px;padding:12px;transition:background .15s}
+.album-tile:hover{background:var(--hover)}
+.tile-cover{border-radius:9px;box-shadow:0 8px 20px var(--shadow)}
+.tile-meta{background:transparent;margin-top:0;padding:10px 2px 0}
+.tile-actions button{background:var(--accent);color:var(--on-accent);border-radius:50%;width:46px;height:46px}
+#queue-panel{background:var(--side);padding:14px 14px 10px}
+#queue-head{font-size:14px}
+#q-cover-wrap{height:auto;aspect-ratio:1;max-height:320px;border-radius:12px}
+#q-cover{border-radius:12px}
+#q-now b{font-size:15px}
+.queue-next-label{font-size:12px;font-weight:700;color:var(--text)}
+#upcoming{height:auto;min-height:120px;flex:1;border-color:transparent;background:transparent}
+#queue-panel-body{border-top:0}
+footer{border:1px solid var(--line-soft);border-radius:14px;background:var(--panel);padding:8px 16px;gap:10px}
+#now-wrap{flex:0 1 240px}
+.foot-spacer{flex:0 1 40px}
+#seek{flex:1;min-width:160px;height:14px}
+#seek::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--badge-dim);opacity:1}
+#seek::-webkit-slider-thumb{width:12px;height:12px;border-radius:50%;background:var(--text);margin-top:-4px}
+#seek::-moz-range-track{height:4px;border-radius:999px;background:var(--badge-dim)}
+#seek::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--text)}
+#vol{width:120px;accent-color:var(--accent)}
+/* 아이콘 레이아웃은 BuffloZip 방식 유지: 아이콘 위, 이름 아래 (.zip-btn) */
+#q-controls .zip-btn{min-height:52px}
+footer .zip-btn{min-height:48px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--badge-dim);border-radius:999px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+@media(max-width:1280px){#app{grid-template-columns:200px minmax(0,1fr) 300px}#top-now{display:none}.theme-pick select{max-width:132px}}
+@media(max-width:980px){#app{grid-template-columns:178px minmax(0,1fr) 262px}#server-tabs .zip-btn{padding:3px 6px}}
+/* --- Bufflo 4단 방식 --- */
+html[data-layout="bufflo"] #app{grid-template-columns:212px minmax(0,1fr) 302px;grid-template-rows:54px minmax(0,1fr) 78px;gap:0;padding:0}
+html[data-layout="bufflo"] #topbar,html[data-layout="bufflo"] #side,html[data-layout="bufflo"] #center,
+html[data-layout="bufflo"] #queue-panel,html[data-layout="bufflo"] footer{border-radius:0;border-left:0;border-right:0}
+html[data-layout="bufflo"] #topbar{background:linear-gradient(180deg,var(--side2),var(--side));padding:8px 14px}
+html[data-layout="bufflo"] #top-logo{display:none}
+html[data-layout="bufflo"] #logo{display:block;font-family:inherit;font-size:19px;font-weight:800;color:var(--accent2)}
+html[data-layout="bufflo"] #logo span{color:var(--text)}
+html[data-layout="bufflo"] #top-nav{display:flex;gap:6px;flex:none}
+html[data-layout="bufflo"] .searchbox{flex:0 1 420px;border-radius:10px}
+html[data-layout="bufflo"] #side{background:linear-gradient(180deg,var(--side2),var(--side))}
+html[data-layout="bufflo"] #center{background:var(--bg);padding:12px 14px}
+html[data-layout="bufflo"] #center-tabs button{border-radius:9px}
+html[data-layout="bufflo"] #album-strip{display:block!important}
+html[data-layout="bufflo"] #album-grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+html[data-layout="bufflo"] .album-tile{background:transparent;padding:4px;border-radius:9px}
+html[data-layout="bufflo"] #queue-panel{background:var(--panel)}
+html[data-layout="bufflo"] #q-cover-wrap{height:190px;aspect-ratio:auto}
+html[data-layout="bufflo"] #q-now b{font-size:14px}
+html[data-layout="bufflo"] footer{background:linear-gradient(0deg,var(--side2),var(--side))}
+@media(max-width:1280px){
+ html[data-layout="bufflo"] #app{grid-template-columns:196px minmax(0,1fr) 282px}
+}
+/* --- 설정팝업 안 내부서버 웹 설정 (토카타 관리 패널 내장) --- */
+.settings-modal.web-open{width:min(1120px,97vw)}
+.tocata-web{border:1px dashed var(--line);border-radius:11px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.tocata-web h5{margin:0;font-size:12.5px;color:var(--accent2)}
+#tocata-web-frame{width:100%;height:min(68vh,720px);border:1px solid var(--line);border-radius:10px;background:#fff}
+#tocata-web-frame[hidden]{display:none}
+
+/* ===== BuffloSonic v0.6.0 — 반응형 비율 =====
+   Bufflo 4단: 왼쪽 트리 / 디렉토리·장르 / 가운데 목록 / 오른쪽 Queue
+   폭은 고정 px가 아니라 clamp 비율이라 창을 늘리고 줄여도 가운데가 먼저 늘고 준다. */
+
+/* --- 공통: 왼쪽 메뉴 아이콘·폰트 축소 --- */
+#side{padding:10px 8px;font-size:10.5px}
+#logo{font-size:17px;padding:0 6px 7px}
+.side-label{font-size:9px;letter-spacing:.13em;margin:9px 6px 4px}
+#side-menu .now-link{font-size:10.5px;padding:5px 7px}
+#side-lib button,#side-system button,#side-disk button,#side-servers button{
+ gap:6px;padding:4px 7px;border-radius:7px;font-size:10.5px;line-height:1.25}
+#side-lib button .ic,#side-system button .ic,#side-disk button .ic,#side-servers button .ic{
+ width:13px;font-size:11px}
+.side-add{font-size:10.5px;padding:4px 7px;margin-top:4px}
+.side-collapse{font-size:10px;margin:9px 0 4px;padding:4px 6px}
+#genre-arrow{font-size:10px}
+#pls.side-grid{height:96px;min-height:64px}
+#genres.side-grid{height:104px;min-height:64px}
+#pro-col .pro-head{font-size:9.5px}
+.pro-dir-item{font-size:10.5px;padding:3px 5px}
+#tools{font-size:10px;margin:9px 6px 0}
+
+/* --- 공통: 가운데는 남은 폭 전부, 안쪽도 비율로 --- */
+#center{min-width:0;width:100%}
+#center>.tab{min-width:0}
+#view-lib{display:flex;flex-direction:column;min-height:0;flex:1}
+#tab-player.on{display:flex;flex-direction:column;min-height:0}
+#view-now{overflow:auto;min-height:0}
+#album-grid{flex:1;min-height:0;overflow:auto;align-content:start;
+ grid-template-columns:repeat(auto-fill,minmax(clamp(128px,13vw,176px),1fr))}
+#browse-grid,#track-grid{flex:1;min-height:220px;height:auto;width:100%}
+.lib-toolbar{min-width:0}
+.toolbar-pills{min-width:0;justify-content:flex-end}
+#center-tabs{min-width:0}
+#center-tab-hint{min-width:0}
+#tab-server.on{display:flex;flex-direction:column;min-height:0}
+#panel-tocata{flex:1;min-height:0;min-width:0}
+.ag-host,.sv-ag-grid{width:100%;min-width:0}
+.searchbox{min-width:150px}
+#topbar{min-width:0}
+.theme-pick select{max-width:142px}
+
+/* --- 공통: 오른쪽 다음 곡 10곡 (아이콘·제목/가수·시간만) + 그 아래 스마트/유사곡 --- */
+.queue-next-label{display:flex;justify-content:space-between;align-items:baseline}
+.queue-next-label span{color:var(--muted);font-size:10px;font-weight:400}
+#upcoming{height:382px;min-height:382px;flex:none;border:1px solid var(--line-soft);
+ border-radius:10px;background:var(--panel)}
+#upcoming .grid-cover-wrap.next-cover{width:30px;height:30px;border-radius:6px;font-size:13px}
+#upcoming .next-two-line{line-height:1.22}
+#upcoming .next-two-line b{font-size:11px;font-weight:600}
+#upcoming .next-two-line small{font-size:10px}
+#upcoming .next-time{color:var(--muted);font-size:10.5px;justify-content:flex-end;padding-right:9px}
+#queue-smart-slot{flex:none;margin-top:10px;border-top:1px solid var(--line-soft);padding-top:2px}
+#queue-smart h3{font-size:11.5px;margin:10px 0 5px}
+#queue-smart button{font-size:10.5px;padding:4px 8px;margin:2px 3px 2px 0}
+#smart-list>div{padding:3px 5px;font-size:10.5px}
+#queue-panel{overflow-y:auto;overflow-x:hidden;min-width:0}
+#queue-panel>*{flex-shrink:0}
+
+/* --- Bufflo 4단 방식: 간격 없는 각진 패널, 트리·디렉토리·장르, 촘촘한 목록 --- */
+html[data-layout="bufflo"] #app{
+ grid-template-columns:clamp(208px,15vw,258px) minmax(0,1fr) clamp(264px,19vw,312px);
+ grid-template-rows:52px minmax(0,1fr) 70px;gap:0;padding:0;
+ grid-template-areas:"top top top" "side center queue" "player player player"}
+html[data-layout="bufflo"] #topbar,html[data-layout="bufflo"] #side,html[data-layout="bufflo"] #center,
+html[data-layout="bufflo"] #queue-panel,html[data-layout="bufflo"] footer{border-radius:0}
+html[data-layout="bufflo"] #logo{display:block;font-family:inherit;font-size:17px}
+html[data-layout="bufflo"] #top-logo{display:none}
+html[data-layout="bufflo"] #top-nav{display:flex}
+html[data-layout="bufflo"] #side{padding:8px 7px}
+html[data-layout="bufflo"] #center{padding:9px 10px;background:var(--bg)}
+html[data-layout="bufflo"] #center-tabs{margin-bottom:7px}
+html[data-layout="bufflo"] #center-tabs button{border-radius:7px;padding:6px 13px;font-size:11.5px}
+html[data-layout="bufflo"] .lib-title #view-title{font-size:16px}
+html[data-layout="bufflo"] #album-strip{display:block!important}
+html[data-layout="bufflo"] #album-grid{grid-template-columns:repeat(auto-fill,minmax(clamp(104px,9.5vw,132px),1fr));gap:8px}
+html[data-layout="bufflo"] .album-tile{background:transparent;padding:4px;border-radius:7px}
+html[data-layout="bufflo"] #pro-col .pro-dir{max-height:230px}
+html[data-layout="bufflo"] #q-cover-wrap{height:150px;aspect-ratio:auto;max-height:150px;border-radius:8px}
+html[data-layout="bufflo"] #q-now b{font-size:13px}
+html[data-layout="bufflo"] footer{padding:6px 12px}
+html[data-layout="bufflo"] footer .zip-btn{min-height:42px}
+
+/* --- 창이 좁아질 때: 좌우부터 줄이고 가운데 비율을 지킨다 --- */
+@media(max-width:1320px){
+ html[data-layout="bufflo"] #app{grid-template-columns:204px minmax(0,1fr) 268px}
+ #top-now{display:none}
+ .theme-pick select{max-width:116px}
+ #center-tab-hint{display:none}
+}
+@media(max-width:1080px){
+ html[data-layout="bufflo"] #app{grid-template-columns:184px minmax(0,1fr) 252px}
+ .toolbar-pills .tool-pill{display:none}
+ #server-tabs .zip-btn{padding:3px 6px}
+ .searchbox{min-width:110px}
+ #now-wrap{flex-basis:150px;min-width:100px}
+ #vol{width:76px}
+}
+
+/* ===== BuffloSonic v0.7.0 — Bufflo 기존 4단 복원 =====
+   왜 안 나왔나: 원래 4단은 #pro-col(디렉토리/장르)이 #app의 직접 자식으로
+   grid-area:pro 열을 차지하는 구조였다(v0.15.0, 205px 258px 1fr 318px).
+   옛 3단 레이아웃에서 #pro-col을 왼쪽 메뉴(#side) 안으로 접어 넣고
+   #app을 3단으로 바꿨고, v0.5.0·v0.6.0 Bufflo 방식도 3단 그리드만 다시 그려서
+   4단이 돌아오지 않았다. v0.7.0은 layout-modes.js가 Bufflo 방식에서 #pro-col을
+   #app 직접 자식으로 옮기고, 여기서 4단 그리드를 선언한다.
+   1단 왼쪽 트리 / 2단 디렉토리·장르 / 3단 가운데 목록 / 4단 오른쪽 Queue.
+   폭은 clamp 비율 + 가운데 minmax(0,1fr)이라 창을 늘리고 줄여도 가운데가 먼저 변한다. */
+html[data-layout="bufflo"] #app{
+ grid-template-columns:clamp(168px,12vw,208px) clamp(200px,15vw,258px) minmax(0,1fr) clamp(264px,19vw,312px);
+ grid-template-rows:52px minmax(0,1fr) 70px;gap:0;padding:0;
+ grid-template-areas:"top top top top" "side pro center queue" "player player player player"}
+html[data-layout="bufflo"] #pro-col{grid-area:pro;display:flex;flex-direction:column;gap:8px;
+ background:var(--side);border-right:1px solid var(--line);border-radius:0;
+ padding:8px 7px;margin:0;overflow:hidden;min-height:0;min-width:0}
+html[data-layout="bufflo"] #pro-col .pro-box{border:1px solid var(--line);border-radius:8px;
+ padding:7px;background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
+html[data-layout="bufflo"] #pro-col .pro-dir{flex:1.25;max-height:none;overflow:hidden}
+html[data-layout="bufflo"] #pro-col .pro-genre{flex:1;overflow:hidden}
+html[data-layout="bufflo"] #pro-dirs{flex:1;min-height:0;overflow:auto}
+html[data-layout="bufflo"] #pro-genre-slot{flex:1;min-height:0;display:flex;flex-direction:column}
+html[data-layout="bufflo"] #pro-genre-slot #genres{flex:1;height:auto;min-height:0;max-height:none}
+html[data-layout="bufflo"] #pro-col .pro-head{font-size:11px;letter-spacing:0;
+ text-transform:none;color:var(--accent2)}
+/* 창이 좁아질 때도 4단을 유지하고 좌우 열부터 줄인다 (가운데 비율 보호) */
+@media(max-width:1320px){
+ html[data-layout="bufflo"] #app{grid-template-columns:172px 206px minmax(0,1fr) 268px}
+}
+@media(max-width:1080px){
+ html[data-layout="bufflo"] #app{grid-template-columns:156px 182px minmax(0,1fr) 252px}
+}
+
+/* ===== BuffloSonic v0.8.0 =====
+   - 가운데 라이브러리/재생목록 전환: 보이는 화면 기준으로 전환 (center-tabs.js)
+   - 연도/장르 버튼: 좁은 화면에서도 숨기지 않는다.
+     예전에는 <=1080px에서 tool-pill이 통째로 숨고, 가운데 폭 기준으로
+     장르/연도 열까지 숨겨서 되다 안되다 했다.
+   - 장르 목록: 서버 모드에서도 숨기지 않고, ag-grid 대신 버튼 목록이라 항상 보인다.
+   - Statistics/Settings: 왼쪽 메뉴에서 빼고 설정팝업 안으로. 그 자리에는
+     스마트리스트·동적리스트·유사곡 메뉴.
+   - 가운데 그리드 2가지: 작은 리스트(기본) / 큰 앨범이미지. 앨범줄·탐색 그리드 없음. */
+#album-strip{display:none!important}
+#browse-grid{display:none!important}
+.toolbar-pills{flex-wrap:wrap}
+#pill-year,#pill-genre{display:inline-flex!important;align-items:center}
+.view-toggle button{padding:5px 9px;font-size:11px;white-space:nowrap}
+#side-smart-menu{display:flex;flex-direction:column;gap:3px}
+#side-smart-menu button{display:flex;align-items:center;gap:8px;text-align:left;border:none;background:transparent;
+ color:var(--text);border-radius:9px;padding:7px 10px;font-size:11px;cursor:pointer}
+#side-smart-menu button .ic{width:16px;text-align:center;color:var(--muted);flex:none}
+#side-smart-menu button:hover{background:var(--sel)}
+#side-smart-menu button.on{background:var(--accent);color:var(--on-accent)}
+#side-smart-menu button.on .ic{color:var(--on-accent)}
+#genres{overflow-y:auto;overflow-x:hidden;min-height:0}
+#genres.flash{outline:2px solid var(--accent);outline-offset:2px}
+.side-genre-item{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;
+ border:none;background:transparent;color:var(--text);text-align:left;cursor:pointer;
+ padding:4px 7px;border-radius:7px;font-size:11px;line-height:1.35}
+.side-genre-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-genre-item em{font-style:normal;color:var(--muted);flex:none;font-size:10px}
+.side-genre-item:hover{background:var(--sel)}
+.side-genre-item.on{background:var(--accent);color:var(--on-accent)}
+.side-genre-item.on em{color:var(--on-accent)}
+#settings-stats{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+#settings-stats h4{margin:0 0 6px}
+#settings-stats-body{line-height:1.7}
+html[data-center-mode="album"] #album-grid{display:grid}
+html[data-center-mode="list"] #album-grid{display:none!important}
+
+/* ===== BuffloSonic v0.9.0 =====
+   - 리스트 노래제목·가수 폰트 키움 (제목 13.5px, 가수 12.5px, 앨범 12px)
+   - 앨범 아이콘(표지) 약간 키움: 리스트 26→34px, 서버 32→38px, 다음곡 30→34px,
+     앨범 카드 최소폭도 한 단계 키움
+   - 아이콘 아래 폰트 줄임: 앨범 카드 아래 제목/가수/연도, Zip 버튼 아이콘 아래 이름
+   - 가운데 리스트 확장/축소: 실제 그리드 폭 기준 보조 열 숨김(grid.js) +
+     아래 min-width:0·말줄임으로 도구줄/하단바가 밀려나지 않게 한다 */
+.ag-theme-quartz{--ag-font-size:12.5px;--ag-header-font-size:11.5px}
+.grid-title-cell{font-size:13.5px;font-weight:600}
+.grid-artist-cell{font-size:12.5px}
+.grid-album-cell{font-size:12px}
+.grid-cover-wrap{width:38px;height:38px;border-radius:8px;font-size:17px}
+#upcoming{height:422px;min-height:422px}
+#upcoming .grid-cover-wrap.next-cover{width:34px;height:34px;border-radius:7px;font-size:15px}
+#upcoming .next-two-line b{font-size:12px}
+#upcoming .next-two-line small{font-size:11px}
+.tracklist>div{grid-template-columns:46px minmax(0,1fr) 36px}
+.tracklist .row-cover{width:46px;height:46px}
+.tracklist .tt{font-size:12.5px;font-weight:600}
+.tracklist .ta{font-size:11.5px}
+.album-card{width:112px}
+.album-card img{width:112px;height:112px}
+.album-card div{font-size:10.5px}
+.album-card small{font-size:9.5px}
+/* 앨범 카드: 아이콘(표지) 키우고 아래 글자는 줄인다 */
+#album-grid{grid-template-columns:repeat(auto-fill,minmax(clamp(140px,14vw,192px),1fr))}
+html[data-layout="bufflo"] #album-grid{grid-template-columns:repeat(auto-fill,minmax(clamp(112px,10.5vw,144px),1fr))}
+.tile-meta{padding:8px 4px 0;gap:1px}
+.tile-meta b{font-size:10.5px}
+.tile-meta span{font-size:10px}
+.tile-meta small{font-size:9.5px}
+/* Zip 버튼: 아이콘 약간 키우고 아래 이름은 줄인다 */
+.zip-btn{font-size:9.5px}
+.zip-btn .ic{font-size:20px}
+footer .zip-btn .ic{font-size:18px}
+/* 가운데 확장/축소해도 안 깨지게 */
+#app>*{min-width:0;min-height:0}
+#center{overflow:hidden}
+#view-lib,#tab-player.on,#tab-server.on{min-width:0;min-height:0}
+.lib-toolbar{flex-wrap:wrap;row-gap:6px}
+.lib-title{flex:1 1 150px;min-width:0}
+.lib-title #view-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#count{white-space:nowrap}
+.toolbar-pills{flex:0 1 auto;min-width:0}
+#track-grid,#browse-grid,.ag-host,.sv-ag-grid,#album-grid{min-width:0;width:100%}
+#sv-listbar{flex-wrap:wrap}
+#sv-listbar #sv-lib-q{flex:1 1 140px;min-width:0}
+footer{min-width:0}
+#seek{flex:1 1 80px;min-width:64px}
+#now-wrap{flex:0 1 240px;min-width:90px}
+#vol{flex:none}
+@media(max-width:900px){
+ .theme-pick select{max-width:92px}
+ #server-tabs .zip-btn{padding:3px 5px}
+ #top-logo{font-size:16px}
+ .searchbox{min-width:90px}
+ #vol{width:64px}
+}
+
+/* ===== BuffloSonic v0.10.0 — 크게·여백·정렬 + 우클릭 즉시 팝업 =====
+   스크린샷 비교: 기존은 행 42px·제목 13.5px에 번호/작업 버튼 열까지 있어
+   제목·가수·앨범·장르가 서로 가리고 잘렸다. 행을 높이고 열 사이 여백을 넓힌다.
+   - 가운데 리스트: 행 56px, 제목 15px, 가수/앨범 14px, 장르 13.5px, 표지 42px
+   - 번호(#)·작업 버튼 열 제거(grid.js) → 그 폭을 제목/가수/앨범 여백으로
+   - 셀 좌우 패딩 16px, 헤더는 작은 대문자+자간으로 열 구분이 보이게
+   - 보조 열(장르·연도·트랙·크기·재생)은 가운데가 충분히 넓을 때만 (grid.js 기준 상향)
+   - 우클릭 메뉴: 폰트 14.5px, 항목 패딩 11px, 최상위 z-index, 애니메이션 없이 즉시 */
+body{font-size:12.5px}
+#center{padding:18px 22px}
+html[data-layout="bufflo"] #center{padding:14px 18px}
+.lib-title #view-title{font-size:21px}
+#count{font-size:12.5px}
+.ag-theme-quartz{--ag-font-size:14px;--ag-header-font-size:11.5px;--ag-row-height:56px;--ag-header-height:42px}
+.ag-cell{padding-left:16px;padding-right:16px;font-size:14px;line-height:1.45}
+.ag-header-cell{padding-left:16px;padding-right:10px}
+.ag-header-cell-text{font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.grid-title-cell{font-size:15px;font-weight:600;padding-right:20px}
+.grid-artist-cell{font-size:14px;padding-right:20px}
+.grid-album-cell{font-size:14px;color:var(--muted);padding-right:20px}
+.grid-genre-cell{font-size:13.5px;color:var(--muted)}
+.grid-duration-cell{font-size:13.5px;color:var(--muted);justify-content:flex-end;padding-right:18px}
+.grid-cover-cell{padding-left:8px!important;padding-right:8px!important;justify-content:center}
+.grid-play-cell{padding-left:6px!important;padding-right:2px!important;justify-content:center}
+.grid-btn-plain{border:none;background:transparent;color:var(--accent2);font-size:14px;
+ width:34px;height:34px;padding:0;display:inline-grid;place-items:center;border-radius:50%}
+.grid-btn-plain:hover{background:var(--sel);color:var(--accent2)}
+.grid-cover-wrap{width:42px;height:42px;border-radius:8px;font-size:18px}
+.ag-row{border-bottom:1px solid var(--line-soft)}
+/* 왼쪽 디렉토리·장르·메뉴도 읽을 수 있게 */
+#side{font-size:12.5px}
+#side-lib button,#side-system button,#side-disk button,#side-servers button{font-size:12.5px;padding:6px 9px}
+#side-smart-menu button{font-size:12.5px;padding:7px 10px}
+.pro-dir-item{font-size:12.5px;padding:6px 8px;line-height:1.4}
+.side-genre-item{font-size:12.5px;padding:6px 8px}
+.side-genre-item em{font-size:11.5px}
+#pro-col .pro-head{font-size:12px}
+.side-label{font-size:10.5px}
+/* 오른쪽 Queue 다음 곡 10곡: 행 50px, 표지 40px, 제목 13.5px, 가수 12px */
+#upcoming{height:502px;min-height:502px}
+#upcoming .grid-cover-wrap.next-cover{width:40px;height:40px;border-radius:8px;font-size:16px}
+#upcoming .next-two-line{line-height:1.35}
+#upcoming .next-two-line b{font-size:13.5px}
+#upcoming .next-two-line small{font-size:12px}
+#upcoming .next-time{font-size:12.5px;padding-right:14px}
+#upcoming .ag-cell{padding-left:10px;padding-right:10px}
+.queue-next-label{font-size:13.5px}
+#q-now b{font-size:16px}
+#q-now small{font-size:12.5px}
+/* 지금 재생 목록 */
+.tracklist .tt{font-size:14px}
+.tracklist .ta{font-size:12.5px}
+/* 우클릭 팝업: 크고, 최상위, 즉시 */
+.grid-menu{z-index:99999;min-width:272px;padding:7px;border-radius:12px;
+ box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.grid-menu button{font-size:14.5px;padding:11px 14px;border-radius:9px;line-height:1.35}
+.grid-menu .menu-sep{margin:5px 4px}
+
+/* ===== BuffloSonic v0.11.0 — 아이콘만·오른쪽 하단 숨김·왼쪽 크게·로고 위·검색 가운데·플레이리스트 1줄 =====
+   - 아이콘 아래 글씨 제거: .zip-btn은 아이콘만 보이고 이름은 title/aria-label로만 남긴다.
+   - 오른쪽은 다음 곡 10곡까지만: 스마트/동적부터 아래(선택 곡 정보·Queue 버튼·대기열/가사/정보)는 숨긴다.
+     기능 자체는 왼쪽 스마트 메뉴와 오른쪽 아이콘 버튼에서 그대로 쓴다.
+   - 로그 버튼은 설정창 안(#settings-log)에만 둔다 (log.js가 그 자리에 붙인다).
+   - 왼쪽 메뉴 글자를 키우고, 로고는 맨 위로, 검색은 상단 가운데로 옮긴다.
+   - 플레이리스트는 1개에 1줄, 앞에 대표곡(무작위) 표지 아이콘. */
+
+/* 아이콘 아래 글씨 없애기 (오른쪽 재생·하단·서버 탭 공통) */
+.zip-btn{font-size:0!important;gap:0;min-height:44px;padding:6px 10px;line-height:1}
+.zip-btn .ic{font-size:22px;line-height:1}
+#q-controls .zip-btn{min-height:46px;padding:6px 2px}
+#q-controls .zip-btn .ic{font-size:21px}
+footer .zip-btn{min-height:46px;padding:6px 10px}
+footer .zip-btn .ic{font-size:20px}
+#play.zip-btn{min-width:54px;padding:6px 12px}
+#play.zip-btn .ic{font-size:23px}
+#server-tabs .zip-btn{min-width:48px;padding:6px 10px}
+#server-tabs .zip-btn .ic{font-size:21px}
+html[data-layout="bufflo"] footer .zip-btn{min-height:44px}
+
+/* 오른쪽 하단: 스마트/동적부터 아래 부분 숨기기 */
+#queue-smart-slot,#track-detail,#queue-panel-body,#queue-foot{display:none!important}
+#upcoming{flex:1 1 auto;height:auto;min-height:380px}
+
+/* 로그는 설정창 안에서만 */
+#settings-log{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+#settings-log h4{margin:0 0 6px}
+#settings-log-slot{margin:8px 0 2px}
+#bp-log-btn{position:static!important}
+
+/* 로고 위로 + 검색 가운데 */
+#topbar{position:relative}
+#top-logo{display:block;font-size:23px;font-weight:800;white-space:nowrap;flex:none;z-index:3}
+#logo{display:none!important}
+html[data-layout="bufflo"] #top-logo{display:block;font-family:inherit}
+html[data-layout="bufflo"] #logo{display:none!important}
+.searchbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:min(480px,30vw);max-width:480px;min-width:190px;flex:none;z-index:2}
+.searchbox input{font-size:14px}
+#top-now{display:none!important}
+#server-tabs{margin-left:auto;z-index:3}
+.theme-pick,#server-settings-btn{z-index:3}
+
+/* 왼쪽 메뉴 글자 크게 */
+#side{font-size:15px;padding:12px 10px}
+.side-label{font-size:11.5px;margin:14px 8px 6px}
+#side-menu .now-link{font-size:15px;padding:9px 10px}
+#side-lib button,#side-system button,#side-disk button,#side-servers button,
+#side-smart-menu button{font-size:15px;padding:9px 10px;gap:10px;line-height:1.35}
+#side-lib button .ic,#side-system button .ic,#side-disk button .ic,
+#side-servers button .ic,#side-smart-menu button .ic{width:20px;font-size:16px}
+.side-add{font-size:14px;padding:8px 10px}
+.side-collapse{font-size:13px;padding:7px 8px}
+#genre-arrow{font-size:12.5px}
+.side-genre-item{font-size:14.5px;padding:7px 9px}
+.side-genre-item em{font-size:12.5px}
+.pro-dir-item{font-size:14.5px;padding:7px 9px;line-height:1.4}
+#pro-col .pro-head{font-size:13.5px}
+#tools{font-size:12px}
+html[data-layout="bufflo"] #app{grid-template-columns:clamp(198px,14vw,240px) clamp(206px,15vw,262px) minmax(0,1fr) clamp(264px,19vw,312px)}
+
+/* 플레이리스트 1개에 1줄 + 앞 대표곡 아이콘 */
+#pls.side-grid{height:152px;min-height:96px}
+#pls .ag-cell{font-size:15px;padding-left:8px;padding-right:8px}
+#pls .pl-cover-cell{padding-left:6px!important;padding-right:4px!important;justify-content:center}
+.pl-cover{width:34px;height:34px;border-radius:8px;font-size:16px;flex:none}
+.pl-name-cell{font-size:15px;font-weight:600}
+#pls>button.pl-row{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;
+ text-align:left;border:none;background:transparent;color:var(--text);
+ border-radius:9px;padding:6px 8px;font-size:15px;font-weight:600;cursor:pointer}
+#pls>button.pl-row:hover{background:var(--sel)}
+#pls>button.pl-row .pl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pls>button.pl-row .pl-count{font-style:normal;color:var(--muted);font-size:12.5px;flex:none}
+#pls>.hint{font-size:13px;padding:8px}
+
+@media(max-width:1320px){
+ html[data-layout="bufflo"] #app{grid-template-columns:198px 210px minmax(0,1fr) 268px}
+ .searchbox{width:min(400px,28vw)}
+ #top-logo{font-size:20px}
+}
+@media(max-width:1080px){
+ html[data-layout="bufflo"] #app{grid-template-columns:184px 190px minmax(0,1fr) 252px}
+ .searchbox{width:min(320px,26vw);min-width:150px}
+ #side-lib button,#side-disk button,#side-smart-menu button{font-size:14px;padding:8px}
+}
+
+/* ===== BuffloSonic v0.12.0 — 4단 하나 · 기본 카라멜 · 팝업 디자인 통일 =====
+   - 화면은 Bufflo 4단 하나만: 왼쪽 트리 / 디렉토리·장르 / 가운데 목록 / 오른쪽 Queue.
+     레이아웃 선택 UI는 없고, 저장된 옛 레이아웃 값도 4단으로 강제 마이그레이션한다.
+   - 테마 8종은 색상 기반 이름, 기본은 카페 카라멜(caramel).
+   - 팝업(우클릭 메뉴·설정·플레이리스트 선택·로그)은 아래 규칙 하나로 통일한다:
+     둥근 모서리 16px, 테마 변수 배경/글자/테두리, 부드러운 그림자, 넉넉한 여백,
+     호버는 --sel, 구분선은 --line-soft, 포커스는 --accent 테두리.
+     Docker판도 themes/bufflo-mp3-layout.css의 같은 규칙을 쓴다. */
+:root{--popup-radius:16px;--popup-shadow:0 24px 60px var(--shadow),0 4px 16px var(--shadow)}
+#settings-box,.sv-picker,.bp-popup-overlay{background:rgba(43,30,18,.45);
+ backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.settings-modal,.sv-picker-box,.bp-popup-box{background:var(--panel);color:var(--text);
+ border:1px solid var(--line);border-radius:var(--popup-radius);
+ box-shadow:var(--popup-shadow);padding:20px}
+.settings-modal{gap:14px}
+.settings-head{padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
+.settings-head b{font-size:16px}
+.cfg-sec{background:var(--panel2);border:1px solid var(--line-soft);border-radius:12px;padding:14px}
+.cfg-sec.on{outline:2px solid var(--accent);outline-offset:1px}
+.settings-modal label,.sv-picker-box label{color:var(--muted);font-size:12.5px}
+.settings-modal input,.settings-modal select,.sv-picker-box input{
+ background:var(--input);color:var(--text);border:1px solid var(--line);
+ border-radius:10px;padding:9px 11px}
+.settings-modal button,.sv-picker-box button,.bp-popup-box button{
+ border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+ color:var(--text);padding:8px 14px;cursor:pointer}
+.settings-modal button:hover,.sv-picker-box button:hover,.bp-popup-box button:hover{
+ background:var(--sel);border-color:var(--accent)}
+.settings-modal input:focus,.settings-modal select:focus,.sv-picker-box input:focus,
+.settings-modal button:focus-visible,.sv-picker-box button:focus-visible,
+.bp-popup-box button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.settings-foot{background:var(--panel);border-top:1px solid var(--line-soft);padding-top:12px}
+.sv-picker-box{gap:12px}
+.sv-picker-box>b{font-size:15px}
+.sv-picker-list{gap:4px}
+.sv-picker-list button{text-align:left;padding:11px 13px;border-color:transparent;background:transparent}
+.sv-picker-list button:hover{background:var(--sel)}
+/* 우클릭 메뉴 */
+.grid-menu{background:var(--panel);color:var(--text);border:1px solid var(--line);
+ border-radius:14px;box-shadow:var(--popup-shadow);padding:6px;min-width:280px}
+.grid-menu button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+ border:none;background:transparent;color:var(--text);font-size:14.5px;
+ padding:10px 13px;border-radius:9px;line-height:1.35;cursor:pointer}
+.grid-menu button:hover:not(:disabled),.grid-menu button:focus-visible{background:var(--sel);outline:none}
+.grid-menu button:disabled{opacity:.45;cursor:default}
+.grid-menu .menu-sep{height:1px;background:var(--line-soft);margin:5px 6px}
+/* 로그 팝업 */
+.bp-popup-overlay{position:fixed;inset:0;z-index:99999;display:flex;
+ align-items:center;justify-content:center;padding:18px}
+.bp-log-box{width:min(900px,94vw);height:min(640px,90vh);display:flex;flex-direction:column;gap:12px}
+.bp-popup-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
+ padding-bottom:10px;border-bottom:1px solid var(--line-soft)}
+.bp-popup-head b{font-size:16px}
+#bp-log-text{flex:1;background:var(--log-bg,#2b2118);color:var(--log-text,#f3e2c7);
+ border:1px solid var(--line);border-radius:10px;padding:12px;
+ font-family:monospace;font-size:12.5px;resize:none}
+.bp-log-open-btn{background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);
+ border-radius:10px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:700}
+/* 스마트/동적 플레이리스트 행 (왼쪽 목록) */
+#pls>button.smart-pl-row .smart-pl-cover{display:grid;place-items:center;
+ background:var(--sel);color:var(--accent2);font-size:17px}
+#pls>button.smart-pl-row:hover{background:var(--sel)}
+/* 카라멜(기본)에서도 팝업 글자가 또렷하게: 보조 글자 대비를 한 단계 올린다 */
+html[data-theme="caramel"] .settings-modal .hint,
+html[data-theme="caramel"] .sv-picker-box .hint{color:#6d4f2e}
+html[data-theme="caramel"] .grid-menu{border-color:#d8c3a5}
+
+/* v0.15.0: 라이브러리 Now Playing·디스크 파일, 최상단 앨범/곡/지금 재생 숨김 (DOM은 JS 핸들러용으로 유지) */
+#side-menu,#side-disk,#top-nav{display:none!important}
+
+/* v0.15.0: 왼쪽 하단 ffprobe/curl/ffmpeg 도구 표시 숨김 (기능은 유지, 화면에서만) */
+#tools{display:none!important}
+/* v0.15.0: 앨범사진 클릭 재생 표시 */
+.cover-play{cursor:pointer}
+.cover-play:hover{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
+img.cover-play:hover{filter:brightness(1.08)}
+/* v0.15.0: 마우스오버 곡/앨범 정보 팝업 (마우스 따라다님) */
+#bp-hover-card{position:fixed;z-index:99998;pointer-events:none;display:flex;gap:14px;
+ min-width:320px;max-width:min(480px,92vw);
+ background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;
+ box-shadow:var(--popup-shadow,0 12px 32px rgba(0,0,0,.28));padding:10px 12px;font-size:13px}
+#bp-hover-card[hidden]{display:none!important}
+#bp-hover-card .bp-hover-title{display:block;font-size:14.5px;margin-bottom:6px;
+ overflow-wrap:anywhere}
+#bp-hover-card .bp-hover-row{display:flex;gap:10px;line-height:1.55}
+#bp-hover-card .bp-hover-row span{flex:none;width:44px;color:var(--muted)}
+#bp-hover-card .bp-hover-row em{font-style:normal;overflow-wrap:anywhere}
+#bp-hover-card .bp-hover-cover{position:relative;flex:none;width:180px;height:180px;
+ border-radius:10px;background:var(--panel2);display:flex;align-items:center;
+ justify-content:center;font-size:44px;color:var(--muted);overflow:hidden}
+#bp-hover-card .bp-hover-cover img{position:absolute;inset:0;width:180px;height:180px;
+ object-fit:cover;border-radius:10px}
+#bp-hover-card .bp-hover-info{min-width:0;align-self:center}
+html[data-theme="caramel"] #bp-hover-card{border-color:#d8c3a5}
+
+/* v0.15.0 설정 팝업 탭: 내부서버 / 외부서버 / 일반 (팝업 디자인 통일 규칙 그대로) */
+.settings-tabs{display:flex;gap:6px;padding:4px;border:1px solid var(--line-soft);
+ border-radius:12px;background:var(--panel2)}
+.settings-tabs button{flex:1;border:1px solid transparent;border-radius:9px;
+ background:transparent;color:var(--muted);padding:9px 10px;cursor:pointer;
+ font-size:13.5px;font-weight:700}
+.settings-tabs button:hover{background:var(--sel);color:var(--text)}
+.settings-tabs button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.settings-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* ===== v0.18.0: 다음곡 2줄 복원 + 디자인 팝업 ===== */
+#upcoming .next-two-line{display:flex;flex-direction:column;justify-content:center;min-width:0;line-height:1.3}
+#upcoming .next-two-line b{font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#upcoming .next-two-line small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#upcoming .next-time{color:var(--muted);font-size:12.5px;justify-content:flex-end}
+.bp-dialog-back{position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.5);
+ display:flex;align-items:center;justify-content:center;padding:18px}
+.bp-dialog{width:min(480px,94vw);max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);
+ border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.bp-dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.bp-dialog-head h2{margin:0;font-size:19px}
+.bp-dialog-x{border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;padding:6px}
+.bp-dialog-hint{color:var(--muted);font-size:13px;line-height:1.55;margin:4px 0 14px}
+.bp-dialog-form{display:flex;flex-direction:column;gap:12px}
+.bp-dialog-form label{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600}
+.bp-dialog-form input{font:inherit;font-weight:400;padding:10px 12px;border-radius:10px;
+ border:1px solid var(--line);background:var(--panel2,var(--sel));color:var(--text)}
+.bp-dialog-form input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.bp-dialog-pick{display:flex;flex-direction:column;gap:6px}
+.bp-dialog-pick button{text-align:left;font:inherit;padding:12px 14px;border-radius:11px;cursor:pointer;
+ border:1px solid var(--line);background:transparent;color:var(--text)}
+.bp-dialog-pick button:hover{background:var(--sel)}
+.bp-dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.bp-dialog-btn{font:inherit;padding:10px 16px;border-radius:11px;cursor:pointer;
+ border:1px solid var(--line);background:transparent;color:var(--text)}
+.bp-dialog-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+
+/* ===== v0.19.0: 필터 버튼 상시 표시 + 폰트 크기 통일 (Docker와 동일 기준) =====
+   - 즐겨찾기/무손실/컴필레이션은 좁은 창에서도 숨기지 않는다.
+     예전에는 <=1080px에서 .tool-pill이 통째로 숨고 연도/장르만 예외라
+     창 폭에 따라 버튼이 사라져 "작동 안 함"으로 보였다.
+   - 서버 리스트(내부/외부 공통) 상단에도 같은 필터 줄을 둔다.
+   - 폰트 기준: 왼쪽 메뉴 15px, 디렉토리/장르 14.5px, 플레이리스트 이름 15px,
+     리스트 곡 제목 15px, 가수/앨범 14px, 장르 13.5px,
+     오른쪽 다음곡 제목 13.5px/가수 12px, 현재곡 제목 16px. */
+#pill-fav,#pill-lossless,#pill-comp,
+#sv-pill-fav,#sv-pill-lossless,#sv-pill-comp{display:inline-flex!important;align-items:center}
+#sv-filterbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+#panel-tocata.tocata-mode #sv-filterbar{display:flex!important}
+#side{font-size:15px}
+#side-lib button,#side-system button,#side-disk button,#side-servers button,
+#side-smart-menu button,#side-menu .now-link{font-size:15px!important}
+.side-add{font-size:15px}
+.pro-dir-item{font-size:14.5px!important}
+.side-genre-item{font-size:14.5px!important}
+#pls>button.pl-row,#pls>button.pl-row .pl-name,.pl-name-cell,#pls .ag-cell{font-size:15px!important}
+.grid-title-cell{font-size:15px!important}
+.grid-artist-cell,.grid-album-cell{font-size:14px!important}
+.grid-genre-cell{font-size:13.5px!important}
+#upcoming .next-two-line b{font-size:13.5px!important}
+#upcoming .next-two-line small{font-size:12px!important}
+#q-now b{font-size:16px!important}
+#now{font-size:16px}
+
+
+/* ===== v0.20.0: 음소거 아이콘 · 체크박스 복원 · 왼쪽 메뉴 정리 (Docker 동일) =====
+   - 음소거(🔇) 모양은 볼륨 0일 때만, 켜져 있으면 🔊 (app.js가 동기화).
+   - 가운데 리스트 앨범사진 앞 체크박스 복원 (grid.js rowSelection).
+   - 왼쪽 메뉴 Tracks·Artists·Genres 숨김 (DOM은 JS 핸들러용으로 유지).
+     All Albums·Favorites·Most Played·Recently Played는 그대로.
+   - 플레이리스트는 왼쪽 열에서 남는 높이를 전부 차지해 최대한 길게 나온다.
+     스마트 메뉴는 아래에 고정되고, 플레이리스트 안에서만 스크롤된다. */
+#side-lib button[data-view="all"],#side-lib button[data-view="artists"],
+#side-lib button[data-view="genres"]{display:none!important}
+#side{min-height:0;overflow:hidden}
+#side>*{flex:none}
+#pls.side-grid{flex:1 1 auto;height:auto;min-height:120px;max-height:none;overflow-y:auto;overflow-x:hidden}
+#mute.muted .ic{filter:none}

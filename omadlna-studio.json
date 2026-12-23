@@ -1,0 +1,24 @@
+{
+  "apps": [
+    {
+      "id": "omadlna",
+      "name": "OMA-DLNA",
+      "kind": "desktop",
+      "latest": "v5",
+      "zip_prefix": "omadlna",
+      "design": "BuffloSonic v21 화면·기능 그대로 복사, 접속 대상만 DLNA(내장 VuIO/외부 DLNA)로 변경.",
+      "features": [
+        "BuffloSonic v21 화면·기능 그대로 복사",
+        "플레이리스트(왼쪽)/재생목록(가운데)/Queue(오른쪽, 같은 곡·순서)"
+      ],
+      "memo": "2026-12-24 Bufflo 지시: BuffloSonic 그대로 이름만 OMA-Sonic, 같은 화면·기능으로 LMS/DLNA/MP3 복사. 실제 서버 접속/재생은 PC 확인 전.",
+      "versions": [
+        {
+          "version": "v5",
+          "date": "2026-12-24",
+          "note": "BuffloSonic v21 화면·기능 그대로 복사, 접속 대상만 DLNA(내장 VuIO/외부 DLNA)로 변경."
+        }
+      ]
+    }
+  ]
+}
