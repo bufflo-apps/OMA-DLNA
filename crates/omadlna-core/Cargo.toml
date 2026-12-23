@@ -1,0 +1,8 @@
+[package]
+name = "omadlna-core"
+version = "0.6.0"
+edition = "2021"
+description = "OMA-DLNA core logic (SSDP, device description, DIDL-Lite and SOAP parsing)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

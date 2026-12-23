@@ -1,0 +1,76 @@
+{
+  "apps": [
+    {
+      "alarm_seen_version": "",
+      "design": "BuffloSonic v21 화면·기능 그대로(4단: 왼쪽 플레이리스트/2단 디렉토리·장르/가운데 재생목록/오른쪽 Queue, 앨범사진·가수·곡·연도·장르 리스트, 테마 8종 카페 카라멜 기본), 접속 대상만 DLNA(내장 VuIO/외부 DLNA). v6 병합 복구: v5 복사본의 옛 DLNA 코드를 BuffloMusic v40 + OMA-DLNA v4 고친 코드로 교체.",
+      "features": [
+        "Embedded VuIO 0.0.54 DLNA server (binary + MIT/Apache licenses in bundle resources): start/stop/status/web UI (8090), media-folder sharing, isolated data dir ~/.local/share/omadlna/vuio (own DB/config, single-folder config fix, grace 0), free-port pick 8080/8081/8082/9090/9091/8000/8001, orphan cleanup, folder-change restart + DB backup rescan, health check + exit-code/log-tail failure reasons, binary copied out of AppImage and chmod +x",
+        "[📡 DLNA 한 번에 연결] one flow: folder save -> embedded start -> SSDP discovery -> open embedded/first server -> root auto-enters Music -> All Music; any failure returns to Settings DLNA tab with typed folder/address and reason kept",
+        "Sonic screen whole: center list is the Sonic server list (cover/artist/title/year/genre, checkboxes, right-click, Queue), server/folder browsing in the 2nd directory column, left local playlists (플레이리스트) / center track list (재생목록) / right Queue same tracks same order; old title-only button list removed",
+        "SSDP discovery only on connect/button (M-SEARCH MediaServer:1 + ContentDirectory:1 + rootdevice, sent twice, multicast loop/TTL, dedupe by LOCATION and by VuIO name+port+path preferring 127.0.0.1, running embedded server always listed even if multicast blocked, no automatic/background discovery)",
+        "Manual address connect in settings (bare host:port accepted, common description paths tried); on failure returns to settings with the typed address, every address tried, and the failure reason kept; external connect stops embedded VuIO (one source only)",
+        "ContentDirectory Browse with paging (200/page, cap 5000, repeated-page guard), same-song duplicate removal (normalized title/artist, duration +-5s, keep lossless>largest>cover) with count shown, relative stream/cover URLs resolved, rich metadata (album artist, year, genres, track no, cover)",
+        "Server Search (title/artist/album) only when the server supports it (GetSearchCapabilities check; embedded VuIO answers 501 and is reported unsupported); results deduped and relative URLs resolved",
+        "Local playlists + favorites for DLNA tracks (stream/cover URLs kept in track meta, old-ref remap on port change); playback by stream URL in the Sonic player/Queue",
+        "Build scripts look for OMA-DLNA_*.AppImage; Tocata internal server does not auto-start in the DLNA app"
+      ],
+      "github": "",
+      "id": "omadlna",
+      "kind": "desktop",
+      "last_run_method": "",
+      "latest": "v6",
+      "links": [],
+      "memo": "OneMoreApp public name OMA-DLNA. v6 merge recovery 2026-12-24: v5 was a BuffloSonic v21 copy carrying the old 324-line vuio.rs / 82-line vuio.js, so every DLNA fix was missing. Merged BuffloMusic v40 DLNA code (vuio.rs 877 lines, vuio.js connectOnce, Sonic-list rows, directory-column nav, dedupe, local playlists) + OMA-DLNA v4 fixes (isolated data, SSDP 3-ST/repeat/loop-TTL, bare host:port manual connect, server Search, omadlna-core crate wired in). Verified here: omadlna-core tests 20, vuio.rs harness compile + 2 unit tests, node --check all JS, real VuIO binary with a test folder (description.xml, SOAP Browse root->Music->All Music->2 tracks, Search 501 = unsupported). Tauri full build (no gdk-3.0 in this VM), real DLNA on Bufflo network, playback still need Bufflo PC confirmation.",
+      "name": "OMA-DLNA",
+      "site": "",
+      "versions": [
+        {
+          "blocked": false,
+          "date": "2026-12-23",
+          "memo": "",
+          "note": "First version: button-only SSDP discovery, server list, ContentDirectory Browse folders, Track list = Queue same order, server Search when supported, mpv/ffplay playback with progress, connect-failure returns to settings with input + reason, 10 themes, EN/KO.",
+          "status": "이전",
+          "version": "v1"
+        },
+        {
+          "version": "v2",
+          "date": "2026-12-23",
+          "note": "Common progress/status card (pastel caramel): server discovery, connect, folder loading, search, disconnect and settings save now show a status card at start (indeterminate — no fake %), a done notice with counts, and a failed notice that stays until closed.",
+          "blocked": false,
+          "status": "이전",
+          "memo": ""
+        },
+        {
+          "version": "v3",
+          "date": "2026-12-24",
+          "note": "Display name unified to OMA-DLNA (OMA- distribution naming). No functional change."
+        },
+        {
+          "version": "v4",
+          "date": "2026-12-24",
+          "note": "Emergency restore: embedded VuIO server back (binary+licenses, one-click connect, isolated data, orphan cleanup, folder-change rescan), discovery lists embedded even if multicast blocked, bare host:port manual connect, browse cap 5000 + duplicate removal + relative URL resolution, Music auto-enter, local playlists, build script AppImage name fix (OMA-DLNA_*).",
+          "blocked": false,
+          "status": "이전",
+          "memo": ""
+        },
+        {
+          "version": "v5",
+          "date": "2026-12-24",
+          "blocked": true,
+          "status": "이전",
+          "note": "BuffloSonic v21 화면 복사본. 단, 옛 DLNA 코드라 고친 것이 빠져 있어 빌드 금지 (v6로 교체).",
+          "memo": ""
+        },
+        {
+          "version": "v6",
+          "date": "2026-12-24",
+          "blocked": false,
+          "status": "최신",
+          "note": "병합 복구: Sonic 화면 유지 + v40/v4 고친 DLNA 코드 전부 (내장 VuIO 격리/포트/고아정리/재스캔, 한 번에 연결+실패 시 설정 복귀, Sonic 리스트, 중복 제거, 상대 주소 해결, SSDP 개선, 수동 호스트:포트, 서버 Search, 로컬 플레이리스트). 하단 omadlna-v6 · v0.6.0.",
+          "memo": ""
+        }
+      ],
+      "zip_prefix": "omadlna"
+    }
+  ]
+}
