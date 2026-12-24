@@ -1,5 +1,7 @@
 # OMA-DLNA v6 (v0.6.0)
 
+![OMA-DLNA screenshot](docs/screenshot-2.png)
+
 ![OMA-Dlna screenshot](docs/screenshot.png)
 
 BuffloSonic v21 화면·기능 그대로, 접속 대상은 DLNA(내장 VuIO/외부 DLNA).
