@@ -1,5 +1,7 @@
 # OMA-DLNA v6 (v0.6.0)
 
+![OMA-Dlna screenshot](docs/screenshot.png)
+
 BuffloSonic v21 화면·기능 그대로, 접속 대상은 DLNA(내장 VuIO/외부 DLNA).
 v5(Sonic 복사본)가 옛 DLNA 코드라 그동안 고친 것이 빠져 있던 것을,
 BuffloMusic v40과 OMA-DLNA v4의 고친 코드로 병합 복구한 버전이에요.
