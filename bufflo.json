@@ -5,7 +5,7 @@
  "kind": "linux",
  "version": "v6",
  "display_version": "0.6.0",
- "released_at": "2026-12-25",
+ "released_at": "2026-12-27",
  "summary": "DLNA-only music player, one server at a time, no playlist concept: left server list + folders, middle Track list (재생목록), right Queue with the same tracks in the same order. File/Edit/Tools/Help menu on top (program name in title bar only), discover + search below it, player bar with progress at the bottom, settings side panel. Rust+Tauri, 10 themes, English default / Korean saved, fast tooltips.",
  "category": "데스크톱·유틸리티",
  "title_ko": "OMA-DLNA",
