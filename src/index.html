@@ -1,0 +1,351 @@
+<!doctype html><html lang="ko" data-theme="caramel" data-layout="bufflo" data-server="vuio"><head><meta charset="utf-8"><title>OMA-DLNA</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="app">
+<aside id="side">
+  <div id="logo">OMA<span>DLNA</span></div>
+  <nav id="side-menu" hidden aria-hidden="true">
+    <button data-view="now" class="now-link" hidden>▶&nbsp; Now Playing</button>
+  </nav>
+  <div class="side-label">LIBRARY</div>
+  <nav id="side-disk" hidden aria-hidden="true"><button id="disk-open" hidden><span class="ic">💿</span> 디스크 파일</button></nav>
+  <nav id="side-lib">
+    <button data-view="albums" class="on"><span class="ic">♫</span> All Albums</button>
+    <button data-view="all" hidden aria-hidden="true"><span class="ic">≋</span> Tracks</button>
+    <button data-view="artists" hidden aria-hidden="true"><span class="ic">♟</span> Artists</button>
+    <button data-view="fav"><span class="ic">♡</span> Favorites</button>
+    <button data-view="genres" hidden aria-hidden="true"><span class="ic">🏷</span> Genres</button>
+    <button data-view="top"><span class="ic">↗</span> Most Played</button>
+    <button data-view="recent"><span class="ic">◷</span> Recently Played</button>
+  </nav>
+  <nav id="tabs" hidden>
+    <button data-tab="player" class="on">플레이어</button>
+    <button data-tab="server">내부서버</button>
+  </nav>
+  <div class="side-label">플레이리스트</div>
+  <div id="pls" class="side-grid"></div>
+  <button id="newpl" class="side-add">+ 새 플레이리스트</button>
+  <button id="genre-toggle" class="side-collapse" aria-expanded="true" title="장르 목록 접기/펼치기">
+    <span>장르 <span id="genre-count"></span></span><span id="genre-arrow">▼ 접기</span>
+  </button>
+  <div id="genres" class="side-grid"></div>
+  <div class="side-label system-label">스마트</div>
+  <nav id="side-smart-menu">
+    <button data-smart-menu="smart"><span class="ic">✦</span> 스마트리스트</button>
+    <button data-smart-menu="dynamic"><span class="ic">⚡</span> 동적리스트</button>
+    <button data-smart-menu="similar"><span class="ic">◎</span> 유사곡</button>
+  </nav>
+  <div id="settings-box" hidden>
+   <div class="settings-modal">
+    <div class="settings-head"><b>⚙ 설정</b><span class="hint">DLNA·일반 탭으로 나눠서 설정해요.</span><button id="settings-close">✕ 닫기</button></div>
+    <nav class="settings-tabs" role="tablist" aria-label="설정 구분">
+      <button type="button" role="tab" data-settings-tab="internal" aria-selected="true">📡 DLNA</button>
+      <button type="button" role="tab" data-settings-tab="external" aria-selected="false" hidden>🌐 외부서버</button>
+      <button type="button" role="tab" data-settings-tab="general" aria-selected="false">⚙ 일반</button>
+    </nav>
+    <section class="cfg-sec" data-cfg="local" data-cfg-tab="general"><h4>⚙ 일반 · 로컬</h4>
+    <label>음악 폴더<input id="folder" placeholder="음악 폴더 경로"></label>
+    <div class="row x-wrap"><button id="folder-pick">📁 폴더 선택</button><button id="scan">폴더 스캔</button><button id="db-reset" title="옛 서버 DB 분리·초기화">🗑 DB 초기화</button></div>
+    <div id="scan-status" class="hint">mp3 · flac · ogg · opus · m4a · aac · wav 파일을 하위 폴더까지 불러와요. 홈 전체 말고 음악 폴더만 고르세요.</div>
+    <label>테마<select id="theme-select"><optgroup label="차분한"><option value="caramel" selected>카페 카라멜 (기본)</option><option value="light-gray">연한그레이</option><option value="slate">슬레이트 블루</option></optgroup><optgroup label="어두운"><option value="deep-navy">딥네이비 크림</option><option value="onyx-green">검정·초록</option><option value="dark-green">다크그린</option><option value="navy">곤색</option><option value="dark-gray">다크그레이</option></optgroup></select></label></section>
+    <section class="cfg-sec" data-cfg="tocata" data-cfg-tab="hidden"><h4>🖥 내부서버</h4>
+    <label>음악 폴더<input id="cfg-tocata-folder" placeholder="/home/z/음악"></label>
+    <div class="row x-wrap"><button id="cfg-tocata-pick">📁 폴더 선택</button></div>
+    <label>관리자 아이디<input id="cfg-tocata-user" value="admin"></label>
+    <label>관리자 비밀번호<input id="cfg-tocata-pass" type="password" placeholder="비우면 자동 설정"></label>
+    <div class="hint">주소 http://127.0.0.1:4224 고정 · 앱을 켜면 내부서버를 실행해 자동으로 접속해요 · 엔진 Tocata(OpenSubsonic, GPL-3.0): https://github.com/ogarcia/tocata</div>
+    <input id="tocata-folder" type="hidden">
+    <div class="row x-wrap"><span class="hint">음악 폴더: <b id="tocata-folder-label"></b></span>
+    <button id="tocata-start">▶ 서버 시작</button><button id="tocata-stop">■ 중지</button><button id="tocata-connect">🔌 자동 연결</button></div>
+    <div id="tocata-status" class="hint">상태 확인 중…</div>
+    <div class="row x-wrap"><button id="sv-settings-btn">⚙ 서버 설정·정보</button><button id="sv-rescan">🔄 라이브러리 재스캔</button></div>
+    <div id="sv-settings-result"></div>
+    <div class="tocata-web">
+      <h5>🌐 내부서버 웹 설정 화면 (관리 패널)</h5>
+      <div class="hint">토카타 관리 패널(http://127.0.0.1:4224/)을 앱 안 설정팝업에서 바로 열어요. 컬렉션(음악 폴더) 추가·스캔 시작·사용자/API 키 관리를 여기서 해요. 로그인 아이디는 admin, 비밀번호는 위 관리자 비밀번호 칸 값(비우면 자동 설정된 값)이에요.</div>
+      <div class="row x-wrap">
+        <button id="tocata-web-open" type="button">🌐 웹 설정 열기</button>
+        <button id="tocata-web-reload" type="button" hidden>↻ 새로고침</button>
+        <button id="tocata-web-close" type="button" hidden>✕ 웹 설정 닫기</button>
+        <button id="tocata-web-external" type="button">↗ 브라우저로 열기</button>
+        <button id="tocata-web-copy-pass" type="button">🔑 비밀번호 복사</button>
+      </div>
+      <div id="tocata-web-status" class="hint">서버가 꺼져 있으면 [웹 설정 열기]가 먼저 내부서버를 시작해요.</div>
+      <iframe id="tocata-web-frame" title="내부서버 웹 설정" hidden></iframe>
+    </div>
+    <div class="grid" hidden>
+    <label>서버 이름 <input id="sv-name" placeholder="예: 집 Navidrome"></label>
+    <label>종류 <select id="sv-kind"><option value="navidrome" selected>내부서버 (Subsonic)</option></select></label>
+    <label>주소 <input id="sv-url" value="http://127.0.0.1:4224" readonly></label>
+    <label>아이디 <input id="sv-user"></label>
+    <label>비밀번호 <input id="sv-pass" type="password"></label>
+    </div></section>
+    <section class="cfg-sec" data-cfg="vuio" data-cfg-tab="internal"><h4>📡 DLNA · VuIO (내장)</h4>
+    <div class="hint">미디어 폴더를 고르고 [📡 DLNA 한 번에 연결]만 누르세요. 설정 저장·내장 서버 시작·서버찾기를 한 번에 해요. 따로따로 누를 필요 없어요. 실패하면 입력한 폴더와 이유를 그대로 들고 이 설정으로 돌아와요.</div>
+    <label>미디어 폴더<input id="cfg-vuio-folder" type="text" autocomplete="off" spellcheck="false" placeholder="직접 입력하거나 폴더 선택: /home/z/음악"></label>
+    <div class="row x-wrap"><button id="cfg-vuio-pick">📁 폴더 선택</button></div>
+    <input id="vuio-folder" type="hidden">
+    <div class="row x-wrap"><span class="hint">미디어 폴더: <b id="vuio-folder-label"></b></span>
+    <button id="vuio-start">📡 DLNA 한 번에 연결</button><button id="vuio-stop">■ 중지</button><button id="vuio-web">🌐 웹 UI 열기</button></div>
+    <div id="vuio-status" class="hint">상태 확인 중…</div>
+    <label>수동 서버 주소 (찾기로 안 나올 때)<input id="cfg-dlna-manual" type="text" autocomplete="off" spellcheck="false" placeholder="192.168.0.10:8200 또는 http://192.168.0.10:8200/rootDesc.xml"></label>
+    <div class="row x-wrap"><button id="cfg-dlna-manual-connect">🔌 주소로 연결</button></div>
+    <div class="hint">맨 호스트:포트만 넣어도 흔한 설명 경로를 차례로 시도해요. 실패하면 입력한 주소와 시도한 주소·이유를 그대로 들고 이 설정으로 돌아와요. 외부 서버에 연결하면 내장 VuIO는 중지돼요 — 한 번에 하나만 연결돼요.</div>
+    <div class="hint">VuIO(DLNA/UPnP 미디어서버, MIT OR Apache-2.0)를 이 앱 안에서 실행해요. 소스: https://github.com/vuiodev/vuio · 라이선스 파일은 앱에 포함돼요.</div></section>
+    <section class="cfg-sec" data-cfg="lms" data-cfg-tab="hidden"><h4>🎛 LMS (외부)</h4>
+    <label>주소<input id="lms-url" placeholder="http://192.168.0.10:9000"></label>
+    <label>아이디<input id="lms-user"></label>
+    <label>비밀번호<input id="lms-pass" type="password"></label>
+    <div class="row x-wrap"><button id="lms-test">연결 테스트</button></div>
+    <div id="lms-status" class="hint"></div></section>
+    <section class="cfg-sec" data-cfg="gonic" data-cfg-tab="hidden"><h4>🌐 외부서버 (OpenSubsonic)</h4>
+    <div class="hint">Navidrome · Gonic · Airsonic 등 Subsonic 서버 주소와 그 서버 계정을 넣어요. 예: http://192.168.0.10:4747 (Gonic), http://192.168.0.10:4533 (Navidrome), https://music.example.com. http://를 빼고 IP:포트만 넣어도 되고, 끝의 /rest는 붙여도 자동으로 정리돼요.</div>
+    <label>주소<input id="gonic-url" placeholder="http://192.168.0.10:4747" autocomplete="off" spellcheck="false"></label>
+    <label>아이디<input id="gonic-user" autocomplete="username"></label>
+    <label>비밀번호<input id="gonic-pass" type="password" autocomplete="current-password"></label>
+    <div class="row x-wrap"><button id="gonic-test">연결 테스트</button><button id="gonic-connect">🔌 연결하고 외부서버 열기</button></div>
+    <div id="gonic-status" class="hint"></div></section>
+    <section id="settings-stats" class="cfg-sec" data-cfg-tab="general"><h4>📊 Statistics · 통계</h4>
+    <div id="settings-stats-body" class="hint">통계를 불러오는 중…</div>
+    <div class="row x-wrap"><button id="settings-stats-refresh" type="button">↻ 통계 새로고침</button></div></section>
+    <section id="settings-log" class="cfg-sec" data-cfg-tab="general"><h4>📋 로그</h4>
+    <div class="hint">스캔·재생·서버 시작 오류가 여기 남아요. 평소 화면에는 로그 버튼을 두지 않고 설정 안에서만 열어요.</div>
+    <div id="settings-log-slot" class="row x-wrap"></div></section>
+    <div class="row x-wrap settings-foot"><button id="settings-save">💾 설정 저장</button><span id="settings-status" class="hint"></span></div>
+   </div>
+  </div>
+  <!-- v0.15.0: ffprobe/curl/ffmpeg 도구 표시는 화면에서만 숨김 (기능·상태 확인 코드는 유지) -->
+  <div id="tools" hidden aria-hidden="true"></div>
+</aside>
+
+<header id="topbar">
+  <div id="top-logo">OMA<span>DLNA</span></div>
+  <nav id="top-nav" hidden aria-hidden="true">
+    <button data-topview="albums" class="on">♫ 앨범</button>
+    <button data-topview="all">≋ 곡</button>
+    <button data-topview="now">▶ 지금 재생</button>
+  </nav>
+  <div class="searchbox"><span>⌕</span><input id="q" placeholder="곡·가수·앨범 검색…"><span class="search-ic">♫</span></div>
+  <span id="top-now"></span>
+  <nav id="server-tabs" aria-label="서버 선택">
+    <button data-server-tab="vuio" class="zip-btn" aria-label="DLNA" title="내장 VuIO DLNA 서버와 DLNA 서버 찾기"><span class="ic">📡</span>DLNA</button>
+  </nav>
+  <label class="theme-pick" title="테마">🎨 <select id="theme-select-top"><optgroup label="차분한"><option value="caramel" selected>카페 카라멜 (기본)</option><option value="light-gray">연한그레이</option><option value="slate">슬레이트 블루</option></optgroup><optgroup label="어두운"><option value="deep-navy">딥네이비 크림</option><option value="onyx-green">검정·초록</option><option value="dark-green">다크그린</option><option value="navy">곤색</option><option value="dark-gray">다크그레이</option></optgroup></select></label>
+  <button class="top-pill" id="server-settings-btn" title="지금 서버 설정">⚙ 설정</button>
+</header>
+
+<div id="center">
+<nav id="center-tabs" aria-label="가운데 리스트">
+  <button data-center-tab="library" class="on">🎵 라이브러리</button>
+  <button data-center-tab="playlist">📃 재생목록</button>
+  <span id="center-tab-hint" class="hint">곡 행 우클릭: 지금재생·랜덤재생·다음재생·큐에추가·앨범보기·아티스트보기·유사노래듣기</span>
+</nav>
+<section id="tab-player" class="tab on">
+  <div id="view-lib">
+    <div class="lib-toolbar">
+      <div class="lib-title"><b id="view-title">All Albums</b><span id="count"></span></div>
+      <div class="toolbar-pills">
+        <label class="pill-select">⇅ <select id="sort"><option value="order">목록순</option><option value="album" selected>앨범순</option><option value="artist">가수순</option><option value="title">제목순</option><option value="genre">장르순</option><option value="year">연도순</option><option value="size">크기순</option><option value="plays">많이 재생순</option><option value="recent">최근 재생순</option></select></label>
+        <button class="tool-pill" id="pill-year" title="연도순 정렬 켜기/끄기">▦ 연도순</button>
+        <button class="tool-pill" id="pill-genre" title="장르 목록 열기/닫기 (2단 장르 열)">▽ 장르</button>
+        <button class="tool-pill" id="pill-fav" aria-pressed="false" title="즐겨찾기 곡만 보기 (토글)">☆ 즐겨찾기</button>
+        <button class="tool-pill" id="pill-lossless" aria-pressed="false" title="FLAC 등 무손실 곡만 보기 (토글)">◇ 무손실</button>
+        <button class="tool-pill" id="pill-comp" aria-pressed="false" title="컴필레이션 앨범 곡만 보기 (토글)">◎ 컴필레이션</button>
+        <span class="view-toggle" title="가운데 보기: 작은 리스트(기본) / 큰 앨범이미지"><button id="view-list" class="on" title="작은 리스트 (기본)">☰ 작은 리스트</button><button id="view-grid" title="큰 앨범이미지">▦ 큰 앨범이미지</button></span>
+        <button class="tool-pill" id="pill-multi">☑ 여러 곡 선택</button>
+      </div>
+    </div>
+    <div id="album-grid" hidden></div>
+    <div id="browse-grid" class="ag-host" hidden></div>
+    <div class="bar x-wrap" id="sel-bar">
+      <button id="sel-queue">선택곡 대기열 추가</button>
+      <button id="sel-pl-add">선택곡 플레이리스트 추가</button>
+      <button id="sel-pl-remove">현재 플레이리스트에서 선택곡 빼기</button>
+      <button id="pl-delete">현재 플레이리스트 삭제</button>
+      <button id="export-csv">목록 CSV 내보내기</button>
+      <span class="hint">앨범사진 클릭=재생 · 체크=선택 · 열 제목 클릭=정렬 · 우클릭=메뉴 · 곡 정보는 마우스오버</span>
+    </div>
+    <div id="track-grid" class="ag-host"></div>
+  </div>
+  <div id="view-now" hidden>
+    <div class="hero card">
+      <img id="hero-cover" alt="">
+      <div class="hero-info">
+        <div id="hero-title">곡을 선택하세요</div>
+        <div id="hero-sub">전체 곡 리스트에서 곡을 클릭하면 여기에 나와요</div>
+        <div id="hero-chips"></div>
+        <div id="hero-meta" class="hint"></div>
+        <div class="hero-actions">
+          <button id="hero-fav">☆ 즐겨찾기</button>
+          <button id="hero-queue">＋ 대기열에 추가</button>
+          <span id="hero-playcount"></span>
+        </div>
+      </div>
+    </div>
+    <div class="now-grid">
+      <div class="card"><h3>💿 이 앨범에서</h3><div id="album-tracks" class="tracklist"></div></div>
+      <div class="card"><h3>🎤 아티스트</h3><div id="artist-info"></div>
+        <h4>가장 많이 들은 곡</h4><div id="artist-top" class="tracklist"></div></div>
+      <div class="card"><h3>📀 디스코그래피</h3><div id="discography"></div></div>
+      <div class="card"><h3>✨ 비슷한 곡</h3><div id="similar-list" class="tracklist"></div></div>
+    </div>
+  </div>
+</section>
+<section id="tab-server" class="tab">
+<div class="panel server-panel" id="panel-tocata">
+<h3 id="sv-panel-title">내부서버</h3>
+<p class="hint" id="sv-panel-hint">내부서버 라이브러리예요. 폴더·계정·시작/중지는 ⚙ 설정 팝업에서 해요.</p>
+<div id="sv-listbar">
+  <b id="sv-list-title">내부서버 노래</b><span id="sv-list-count" class="hint"></span>
+  <input id="sv-lib-q" placeholder="노래 검색">
+  <label class="pill-select">⇅ <select id="sv-sort"><option value="order">목록순</option><option value="album">앨범순</option><option value="artist">가수순</option><option value="title">제목순</option><option value="genre">장르순</option><option value="year">연도순</option><option value="plays">많이 재생순</option></select></label>
+  <button class="tool-pill" id="sv-pill-year" title="연도순 정렬 켜기/끄기">▦ 연도순</button>
+  <button id="sv-pl-add-selected" title="체크한 곡을 플레이리스트에 추가">＋ 플레이리스트 추가</button>
+</div>
+<div id="dlna-bar" hidden>
+  <div class="row x-wrap dlna-bar-row"><button id="dlna-discover">📡 DLNA 한 번에 연결</button><button id="dlna-back" hidden>⬅ 뒤로</button><span id="dlna-status" class="hint">DLNA 서버를 찾는 중…</span><input id="dlna-search-q" placeholder="서버 검색 (제목·가수·앨범)" style="flex:1;min-width:140px"><button id="dlna-search-btn" title="서버가 Search를 지원할 때만 돼요">🔎 서버 검색</button></div>
+</div>
+<div id="sv-filterbar" aria-label="리스트 필터">
+  <button class="tool-pill" id="sv-pill-fav" aria-pressed="false" title="즐겨찾기 곡만 보기 (토글)">☆ 즐겨찾기</button>
+  <button class="tool-pill" id="sv-pill-lossless" aria-pressed="false" title="FLAC 등 무손실 곡만 보기 (토글)">◇ 무손실</button>
+  <button class="tool-pill" id="sv-pill-comp" aria-pressed="false" title="컴필레이션 앨범 곡만 보기 (토글)">◎ 컴필레이션</button>
+</div>
+
+<div class="row" id="sv-slots" hidden>
+<button data-svslot="0" class="on">서버 1</button>
+<button data-svslot="1">서버 2</button>
+<button data-svslot="2">서버 3</button>
+<span id="sv-slot-info" class="hint"></span>
+</div>
+<div class="row x-wrap" hidden><button id="sv-test" hidden>연결 테스트</button><button id="sv-save" hidden>설정 저장</button></div>
+
+<nav class="row x-wrap" id="sv-nav">
+<button data-svview="library" class="on">🎵 라이브러리</button>
+<button data-svview="genres">🏷 장르</button>
+<button data-svview="playlists">📃 플레이리스트</button>
+<button data-svview="folders">📁 폴더</button>
+<button data-svview="settings">⚙ 설정·재생 제어</button>
+</nav>
+
+<div class="row x-wrap" id="sv-selbar">
+<b id="sv-sel-count">선택 0곡</b>
+<button id="sv-sel-server">💾 서버 플레이리스트로 저장</button>
+<button id="sv-sel-local">💾 로컬 플레이리스트로 저장</button>
+<button id="sv-sel-queue">≣ Queue에 추가</button>
+<button id="sv-sel-queue-play">▶ 선택곡 Queue 추가하고 재생</button>
+<button id="sv-save-visible">📃 보이는 곡 서버 플레이리스트로 저장</button>
+<button id="sv-sel-clear">선택 해제</button>
+<span class="hint">체크한 곡이 여기 모이고 Queue에서 이어서 재생돼요.</span>
+</div>
+
+<div id="sv-view-library" class="sv-view">
+<h4>라이브러리</h4>
+<div class="row x-wrap sv-lib-tools"><button id="sv-library">라이브러리 처음부터</button>
+<button id="sv-search">🔎 서버에서 검색</button></div>
+<div class="row x-wrap" id="sv-pagebar"><span id="sv-lib-page" class="hint"></span></div>
+<p class="hint sv-lib-hint">앨범사진을 클릭하면 재생해요. 체크박스로 곡을 고른 뒤 위 [＋ 플레이리스트 추가]를 누르세요. 아래로 스크롤하면 곡이 자동으로 더 불러와져요. 곡 정보는 마우스를 올리면 나와요.</p>
+<div id="sv-lib-results"></div>
+</div>
+
+<div id="sv-view-genres" class="sv-view" hidden>
+<h4>장르</h4>
+<div class="row x-wrap"><button id="sv-genres-btn">장르 불러오기</button>
+<input id="sv-genre-q" placeholder="장르 검색" style="flex:1"></div>
+<div id="sv-genre-list"></div>
+<h4 id="sv-genre-title">장르 곡</h4>
+<div id="sv-genre-tracks"><p class="hint">장르를 클릭하면 곡이 나와요.</p></div>
+</div>
+
+<div id="sv-view-playlists" class="sv-view" hidden>
+<h4>서버 플레이리스트</h4>
+<p class="hint">여기는 서버에 이미 있는 플레이리스트를 보고 고치는 곳이에요. 곡을 골라 새로 저장하는 건 라이브러리에서 체크한 뒤 위 [서버 플레이리스트로 저장]을 누르는 게 빨라요. 아래 ID·곡 ID 직접 입력은 보조 수단이에요.</p>
+<div class="row x-wrap"><button id="sv-pl-list-btn">목록 불러오기</button>
+<input id="sv-pl-name" placeholder="새 플레이리스트 이름"><button id="sv-pl-create">생성</button></div>
+<div id="sv-pl-list"></div>
+<div class="row x-wrap"><input id="sv-pl-id" placeholder="플레이리스트 ID (목록에서 선택)">
+<button id="sv-pl-tracks-btn">곡 보기</button>
+<input id="sv-pl-rename" placeholder="새 이름"><button id="sv-pl-rename-btn">이름 변경</button>
+<button id="sv-pl-delete">플레이리스트 삭제</button></div>
+<div class="row x-wrap"><input id="sv-pl-track" placeholder="추가할 곡 ID/경로 (곡 행의 ＋로 채움)" style="flex:1">
+<button id="sv-pl-add">곡 추가</button></div>
+<h4 id="sv-pl-title">플레이리스트 곡</h4>
+<div id="sv-pl-tracks"><p class="hint">플레이리스트에서 [곡 보기]를 누르면 곡이 나와요. 행의 ✕로 곡을 뺄 수 있어요.</p></div>
+</div>
+
+<div id="sv-view-folders" class="sv-view" hidden>
+<h4>폴더</h4>
+<div class="row x-wrap"><button id="sv-folder-root">🏠 루트</button>
+<button id="sv-folder-up">⬆ 위 폴더</button><button id="sv-folder-refresh">새로고침</button>
+<span id="sv-folder-path" class="hint"></span></div>
+<div id="sv-folder-list"></div>
+<h4>이 폴더의 곡</h4>
+<div id="sv-folder-tracks"><p class="hint">폴더를 클릭해 들어가세요.</p></div>
+</div>
+
+<div id="sv-view-settings" class="sv-view" hidden>
+<h4>서버 설정 파일 내보내기 · 가져오기</h4>
+<div class="row x-wrap"><button id="sv-export">⬇ 설정 파일 내보내기 (비밀번호 제외)</button>
+<label class="x-filebtn">설정 가져오기 <input id="sv-import" type="file" accept=".json,application/json"></label></div>
+<h4 hidden>재생 제어</h4>
+<div class="row x-wrap" hidden><button id="sv-ctl-play">▶ 재생</button><button id="sv-ctl-pause">⏸ 일시정지</button>
+<button id="sv-ctl-stop">⏹ 정지</button><button id="sv-ctl-prev">⏮ 이전</button><button id="sv-ctl-next">⏭ 다음</button>
+<label>볼륨 <input id="sv-ctl-vol" type="range" min="0" max="100" value="50"></label>
+<button id="sv-ctl-vol-btn">볼륨 적용</button><button id="sv-ctl-status">상태</button></div>
+</div>
+
+<pre id="sv-log" class="log"></pre>
+</div>
+<div class="panel server-panel" id="panel-vuio" hidden></div>
+</section>
+</div>
+
+<aside id="queue-panel">
+  <div id="queue-head"><b>≣ Queue</b><span id="queue-count"></span></div>
+  <div id="q-format"></div>
+  <div id="q-now-wrap"><div id="q-cover-wrap"><span id="q-cover-ph" aria-hidden="true">♪</span><img id="q-cover" alt=""></div><div id="q-now"></div></div>
+  <div id="q-controls">
+    <button id="q-shuffle" class="zip-btn" title="셔플" aria-label="셔플"><span class="ic">⇄</span>셔플</button>
+    <button id="q-repeat" class="zip-btn" title="반복" aria-label="반복"><span class="ic">↻</span>반복</button>
+    <button id="q-clear2" class="zip-btn" title="Queue 비우기" aria-label="Queue 비우기"><span class="ic">🗑</span>비우기</button>
+    <button id="q-prev" class="zip-btn" title="이전 곡" aria-label="이전 곡"><span class="ic">⏮</span>이전</button>
+    <button id="q-play" class="zip-btn" title="재생/일시정지" aria-label="재생/일시정지"><span class="ic" id="q-play-ic">▶</span>재생</button>
+    <button id="q-next" class="zip-btn" title="다음 곡" aria-label="다음 곡"><span class="ic">⏭</span>다음</button>
+    <button id="q-save2" class="zip-btn" title="Queue를 로컬 플레이리스트로" aria-label="Queue를 로컬 플레이리스트로 저장"><span class="ic">☰</span>저장</button>
+    <button id="q-save-server" class="zip-btn" title="Queue 서버곡을 서버 플레이리스트로" aria-label="Queue 서버곡을 서버 플레이리스트로 저장"><span class="ic">💾</span>서버저장</button>
+    <button id="q-similar" class="zip-btn" title="유사곡 Queue 추가" aria-label="유사곡 Queue 추가"><span class="ic">◎</span>유사곡</button>
+    <button id="q-loop" class="zip-btn" title="반복" aria-label="반복"><span class="ic">∞</span>루프</button>
+  </div>
+  <div class="queue-next-label">다음 곡 <span>10곡</span></div>
+  <div id="upcoming" class="queue-grid-host" aria-label="다음 곡 10곡"></div>
+  <div id="queue-smart-slot"></div>
+  <div id="queue-panel-body"></div>
+  <div id="queue-foot"><span class="on">≣ 대기열</span><span>♫ 가사</span><span>ⓘ 정보</span></div>
+</aside>
+
+<footer>
+  <div id="now-wrap"><div id="now">곡을 선택하세요</div><div id="now-sub"></div></div>
+  <span class="foot-spacer"></span><button id="stop" class="zip-btn foot-btn" title="정지" aria-label="정지"><span class="ic">■</span>정지</button><button id="shuffle" class="zip-btn foot-btn" title="셔플 (S)" aria-label="셔플"><span class="ic">⇄</span>셔플</button>
+  <button id="prev" class="zip-btn foot-btn" title="이전 곡 (←)" aria-label="이전 곡"><span class="ic">⏮</span>이전</button><button id="play" class="zip-btn" title="재생/일시정지 (Space)" aria-label="재생/일시정지"><span class="ic" id="play-ic">▶</span>재생</button><button id="next" class="zip-btn foot-btn" title="다음 곡 (→)" aria-label="다음 곡"><span class="ic">⏭</span>다음</button>
+  <button id="repeat" class="zip-btn foot-btn" title="반복 (R)" aria-label="반복"><span class="ic" id="repeat-ic">↻</span>반복</button>
+  <span id="time-cur">0:00</span>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <span id="time-dur">0:00</span><span class="foot-icons">≣</span><span class="foot-icons">▣</span><input id="vol" type="range" min="0" max="100" value="80" title="볼륨 (+/-)">
+  <div id="ver">omadlna-v6 · v0.6.0</div>
+</footer>
+</div>
+<div id="sv-picker" class="sv-picker" hidden>
+  <div class="sv-picker-box">
+    <b id="sv-picker-title">플레이리스트에 추가</b>
+    <div id="sv-picker-list" class="sv-picker-list"></div>
+    <div class="sv-picker-row"><input id="sv-picker-new" placeholder="새 플레이리스트 이름">
+    <button id="sv-picker-create">새로 만들어 저장</button></div>
+    <div class="sv-picker-row"><button id="sv-picker-cancel">취소</button></div>
+  </div>
+</div>
+<audio id="audio"></audio>
+<script src="log.js"></script><script src="cover.js"></script>
+<script src="vendor/ag-grid-community.min.js"></script>
+<script src="grid.js"></script>
+<script src="app.js"></script>
+<script src="extra.js"></script>
+<script src="search-autocomplete.js"></script>
+<script src="layout.js"></script><script src="pro.js"></script><script src="tocata.js"></script><script src="detail.js"></script><script src="vuio.js"></script><script src="server-tabs.js"></script><script src="center-tabs.js"></script><script src="layout-modes.js"></script></body></html>

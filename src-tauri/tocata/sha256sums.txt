@@ -1,0 +1,2 @@
+47d4a7beadce9a5acd0c42408e6fb363dd939a0efaf2a03b442f0b1320b78ec5  ./tocata-0.2.0-amd64.tar.gz
+b2db52123d5b8cc2ec3f73dab9210a6ee4b81bd228bab6f17f0bfbec9c574104  ./tocata-0.2.0-arm64.tar.gz

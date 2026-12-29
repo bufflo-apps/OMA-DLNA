@@ -1,0 +1,19 @@
+[package]
+name = "omadlna"
+version = "0.6.0"
+description = "OMA-DLNA - DLNA music player with embedded VuIO server, Sonic screen (OneMoreApp)"
+authors = ["Bufflo"]
+edition = "2021"
+
+[lib]
+name = "omadlna_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+omadlna-core = { path = "../crates/omadlna-core" }
